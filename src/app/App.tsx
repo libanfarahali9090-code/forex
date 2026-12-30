@@ -4,6 +4,9 @@ import { Button, ErrorNote, Spinner } from '../components/ui';
 import { ProfilePage, SettingsPage } from '../features/account';
 import { AuthShell, ForgotPasswordPage, LoginPage, ResetPasswordPage, useAuth } from '../features/auth';
 import Dashboard from '../features/dashboard';
+import JournalPage from '../features/journal/JournalPage';
+import TradeFormPage from '../features/journal/TradeForm';
+import TradePage from '../features/journal/TradePage';
 import TradersPage from '../features/traders';
 
 // Navigation guards only. Real enforcement is row level security in the database.
@@ -46,6 +49,10 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<Protected />}>
         <Route index element={<Dashboard />} />
+        <Route path="journal" element={<JournalPage />} />
+        <Route path="journal/new" element={<TradeFormPage />} />
+        <Route path="journal/:id" element={<TradePage />} />
+        <Route path="journal/:id/edit" element={<TradeFormPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="admin/traders" element={<AdminOnly />} />

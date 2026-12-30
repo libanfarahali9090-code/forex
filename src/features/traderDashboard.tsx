@@ -1,0 +1,130 @@
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Card, Empty, ErrorNote, Input, Spinner } from '../components/ui';
+import { computeStats, cumulativeR, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
+import { formatDate, supabase } from '../lib/supabase';
+import { useAuth } from './auth';
+import type { Trade } from './journal/data';
+import { ResultText } from './journal/JournalPage';
+
+const RChart = lazy(() => import('./RChart'));
+const PERIODS: [Period | 'custom', string][] = [
+  ['week', 'This week'], ['month', 'This month'], ['quarter', 'This quarter'], ['year', 'This year'], ['custom', 'Custom'],
+];
+type Recent = Pick<Trade, 'id' | 'instrument' | 'direction' | 'trade_date' | 'result' | 'r_multiple'>;
+
+export default function TraderDashboard() {
+  const profile = useAuth().profile!;
+  const today = todayIn(profile.timezone);
+  const [period, setPeriod] = useState<Period | 'custom'>('month');
+  const [custom, setCustom] = useState(() => periodRange('month', today));
+  const { from, to } = period === 'custom' ? custom : periodRange(period, today);
+  const invalid = Boolean(from && to && from > to);
+  const [data, setData] = useState<{ key: string; rows: StatRow[] }>();
+  const [recent, setRecent] = useState<Recent[]>();
+  const [error, setError] = useState('');
+  const key = `${from}:${to}`;
+
+  useEffect(() => {
+    let stale = false;
+    async function load() {
+      const rows: StatRow[] = [];
+      // The API returns at most 1000 rows per request.
+      for (let start = 0; ; start += 1000) {
+        let query = supabase.from('trades').select('result, r_multiple, trade_date')
+          .eq('owner_id', profile.id).is('archived_at', null);
+        if (from) query = query.gte('trade_date', from);
+        if (to) query = query.lte('trade_date', to);
+        const { data, error } = await query.order('id').range(start, start + 999);
+        if (error) throw error;
+        rows.push(...(data as StatRow[]));
+        if (data.length < 1000) break;
+      }
+      if (stale) return;
+      setError('');
+      setData({ key: `${from}:${to}`, rows });
+    }
+    load().catch(() => { if (!stale) setError('Could not load your statistics.'); });
+    return () => { stale = true; };
+  }, [from, to, profile.id]);
+
+  useEffect(() => {
+    void supabase.from('trades').select('id, instrument, direction, trade_date, result, r_multiple')
+      .eq('owner_id', profile.id).is('archived_at', null)
+      .order('updated_at', { ascending: false }).limit(5)
+      .then(({ data, error }) => {
+        if (error) setError('Could not load recent activity.');
+        setRecent((data as Recent[] | null) ?? []);
+      });
+  }, [profile.id]);
+
+  const stats = useMemo(() => computeStats(data?.rows ?? []), [data]);
+  const points = useMemo(() => cumulativeR(data?.rows ?? []), [data]);
+  const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
+  const tiles: [string, string][] = [
+    ['Total records', String(stats.total)],
+    ['Wins', String(stats.wins)],
+    ['Losses', String(stats.losses)],
+    ['Break-even', String(stats.breakeven)],
+    ['Win rate', show(stats.winRate, '%')],
+    ['Average R', show(stats.averageR, 'R')],
+    ['Profit factor', show(stats.profitFactor)],
+    ['Net R', `${stats.netR}R`],
+  ];
+
+  return (
+    <div className="grid gap-4">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
+        {PERIODS.map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}
+            className={`h-11 rounded-md border px-3 text-sm font-medium md:h-9 ${period === value ? 'border-accent text-accent' : 'border-line text-muted'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {period === 'custom' && (
+        <div className="grid grid-cols-2 gap-3 sm:max-w-md">
+          <Input label="From" type="date" value={custom.from} onChange={(e) => setCustom({ ...custom, from: e.target.value })} />
+          <Input label="To" type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
+        </div>
+      )}
+      <ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote>
+      {!data || (data.key !== key && !error) ? <Spinner /> : (
+        <>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {tiles.map(([label, value]) => (
+              <Card key={label}>
+                <p className="text-xs text-muted">{label}</p>
+                <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+              </Card>
+            ))}
+          </div>
+          <p className="text-xs text-muted">
+            Demo journal records only. Archived records are left out. Win rate covers closed records.
+            {stats.open > 0 && ` ${stats.open} still open.`}
+          </p>
+          <Card title="Performance trend (cumulative R)">
+            {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
+              : <Empty>No closed records with an R multiple in this period.</Empty>}
+          </Card>
+        </>
+      )}
+      <Card title="Recent activity">
+        {!recent ? <Spinner /> : recent.length === 0 ? (
+          <Empty>Nothing recorded yet. <Link to="/journal/new" className="text-accent">Add your first record</Link></Empty>
+        ) : (
+          <ul className="divide-y divide-line">
+            {recent.map((t) => (
+              <li key={t.id}>
+                <Link to={`/journal/${t.id}`} className="flex justify-between gap-3 py-3 text-sm">
+                  <span>{t.instrument} <span className="text-muted uppercase">{t.direction}</span> <span className="text-muted">· {formatDate(t.trade_date)}</span></span>
+                  <ResultText trade={t} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}

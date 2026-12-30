@@ -58,6 +58,13 @@ button {
   cursor: pointer;
 }
 
+/* Mobile browsers give date fields a fixed intrinsic width. */
+input[type='date'] {
+  appearance: none;
+  -webkit-appearance: none;
+  min-width: 0;
+}
+
 dialog {
   margin: auto;
   color: var(--text);

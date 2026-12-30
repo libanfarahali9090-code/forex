@@ -7,10 +7,11 @@ import { AuthProvider, AuthShell } from './features/auth';
 import './index.css';
 import { configured } from './lib/supabase';
 
+// Filters live in the URL, so URL updates must apply immediately (useTransitions={false}).
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     {configured ? (
-      <BrowserRouter>
+      <BrowserRouter useTransitions={false}>
         <ToastProvider>
           <AuthProvider>
             <App />

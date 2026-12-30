@@ -1,0 +1,118 @@
+// Pure calculations for journal records. No imports, so they are easy to test.
+
+export type Outcome = 'win' | 'loss' | 'breakeven' | 'open';
+export type StatRow = { result: Outcome; r_multiple: number | null; trade_date: string };
+
+export type Stats = {
+  total: number;
+  open: number;
+  wins: number;
+  losses: number;
+  breakeven: number;
+  winRate: number | null;
+  averageR: number | null;
+  profitFactor: number | null;
+  netR: number;
+};
+
+const round = (n: number) => Math.round(n * 100) / 100;
+
+export function computeStats(rows: StatRow[]): Stats {
+  const count = (r: Outcome) => rows.filter((t) => t.result === r).length;
+  const wins = count('win');
+  const losses = count('loss');
+  const breakeven = count('breakeven');
+  const closed = wins + losses + breakeven;
+  const rs = rows.filter((t) => t.result !== 'open' && t.r_multiple !== null).map((t) => Number(t.r_multiple));
+  const gained = rs.filter((r) => r > 0).reduce((a, b) => a + b, 0);
+  const lost = -rs.filter((r) => r < 0).reduce((a, b) => a + b, 0);
+  const net = gained - lost;
+  return {
+    total: rows.length,
+    open: count('open'),
+    wins,
+    losses,
+    breakeven,
+    winRate: closed ? round((wins / closed) * 100) : null,
+    averageR: rs.length ? round(net / rs.length) : null,
+    profitFactor: lost > 0 ? round(gained / lost) : null,
+    netR: round(net),
+  };
+}
+
+/** Running total of R, one point per trading day, oldest first. */
+export function cumulativeR(rows: StatRow[]): { time: string; value: number }[] {
+  const byDay = new Map<string, number>();
+  for (const t of rows) {
+    if (t.result === 'open' || t.r_multiple === null) continue;
+    byDay.set(t.trade_date, (byDay.get(t.trade_date) ?? 0) + Number(t.r_multiple));
+  }
+  let sum = 0;
+  return [...byDay.keys()].sort().map((time) => {
+    sum += byDay.get(time)!;
+    return { time, value: round(sum) };
+  });
+}
+
+/** R multiple from the initial stop. Works for both directions. */
+export function rMultiple(entry: number, stop: number, exit: number): number | null {
+  if (!Number.isFinite(entry) || !Number.isFinite(stop) || !Number.isFinite(exit) || entry === stop) return null;
+  return round((exit - entry) / (entry - stop));
+}
+
+/** Returns a message when prices or result contradict each other. */
+export function checkTrade(t: {
+  direction: 'buy' | 'sell';
+  entry: number;
+  stop: number | null;
+  target: number | null;
+  result: Outcome;
+  r: number | null;
+}): string {
+  const side = t.direction === 'buy' ? 1 : -1;
+  if (t.stop !== null && (t.entry - t.stop) * side <= 0) {
+    return `For a ${t.direction}, the initial stop loss must be ${side > 0 ? 'below' : 'above'} the entry price.`;
+  }
+  if (t.target !== null && (t.target - t.entry) * side <= 0) {
+    return `For a ${t.direction}, the take profit must be ${side > 0 ? 'above' : 'below'} the entry price.`;
+  }
+  if (t.result === 'win' && t.r !== null && t.r <= 0) return 'A win must have a positive R multiple.';
+  if (t.result === 'loss' && t.r !== null && t.r >= 0) return 'A loss must have a negative R multiple.';
+  if (t.result === 'open' && t.r !== null) return 'An open record cannot have an R multiple yet.';
+  return '';
+}
+
+export type Period = 'week' | 'month' | 'quarter' | 'year' | 'all';
+
+/** Today as YYYY-MM-DD in the given IANA time zone. */
+export function todayIn(timeZone: string, now = new Date()): string {
+  const format = (zone: string) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  try { return format(timeZone); } catch { return format('UTC'); }
+}
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const utc = (y: number, m: number, d: number) => new Date(Date.UTC(y, m, d));
+
+/** Inclusive date range containing `today`. Weeks start on Monday. */
+export function periodRange(period: Period, today: string): { from: string; to: string } {
+  if (period === 'all') return { from: '', to: '' };
+  const [y, month, d] = today.split('-').map(Number);
+  const m = month - 1;
+  if (period === 'week') {
+    const start = d - ((utc(y, m, d).getUTCDay() + 6) % 7);
+    return { from: iso(utc(y, m, start)), to: iso(utc(y, m, start + 6)) };
+  }
+  if (period === 'month') return { from: iso(utc(y, m, 1)), to: iso(utc(y, m + 1, 0)) };
+  if (period === 'quarter') {
+    const q = m - (m % 3);
+    return { from: iso(utc(y, q, 1)), to: iso(utc(y, q + 3, 0)) };
+  }
+  return { from: `${y}-01-01`, to: `${y}-12-31` };
+}
+
+/** Moves a YYYY-MM value by a number of months. */
+export function shiftMonth(value: string, by: number): string {
+  const [y, m] = value.split('-').map(Number);
+  return iso(utc(y, m - 1 + by, 1)).slice(0, 7);
+}

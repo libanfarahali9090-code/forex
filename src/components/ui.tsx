@@ -28,12 +28,12 @@ export function Button({
 }
 
 const control =
-  'h-11 w-full rounded-md border border-line bg-bg-2 px-3 text-base text-text placeholder:text-muted disabled:opacity-60 md:h-9 md:text-sm';
+  'h-11 w-full min-w-0 rounded-md border border-line bg-bg-2 px-3 text-base text-text placeholder:text-muted disabled:opacity-60 md:h-9 md:text-sm';
 
 export function Input({ label, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   const id = useId();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
       <input id={id} {...props} className={control} />
       {hint && <p className="text-xs text-muted">{hint}</p>}
@@ -44,7 +44,7 @@ export function Input({ label, hint, ...props }: InputHTMLAttributes<HTMLInputEl
 export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
   const id = useId();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">{label}</label>
       <select id={id} {...props} className={control}>{children}</select>
     </div>

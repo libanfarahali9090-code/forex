@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Card, Empty, ErrorNote, PageHeader, Spinner } from '../components/ui';
 import { formatDateTime, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
+import TraderDashboard from './traderDashboard';
 
 type Activity = { id: number; action: string; entity: string; created_at: string; profiles: { full_name: string; email: string } | null };
 
@@ -63,14 +63,7 @@ export default function Dashboard() {
   return (
     <>
       <PageHeader title={profile?.role === 'admin' ? 'Admin dashboard' : `Welcome, ${profile?.full_name || 'trader'}`} />
-      {profile?.role === 'admin' ? <AdminDashboard /> : (
-        <Card title="Your workspace">
-          <p className="max-w-prose text-sm text-muted">
-            Your account is ready. The trading journal and performance statistics arrive in the next release.
-          </p>
-          <Link to="/profile" className="mt-3 inline-block py-2 text-sm text-accent">Check your profile</Link>
-        </Card>
-      )}
+      {profile?.role === 'admin' ? <AdminDashboard /> : <TraderDashboard />}
     </>
   );
 }

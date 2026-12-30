@@ -1,11 +1,14 @@
-import { LayoutDashboard, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, User, Users, X } from 'lucide-react';
+import { LayoutDashboard, LogOut, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Settings, User, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
 
 // Later phases add their entries here once the pages work.
 const groups = [
-  { title: 'Workspace', items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard }] },
+  { title: 'Workspace', items: [
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/journal', label: 'Trading Journal', icon: NotebookPen },
+  ] },
   {
     title: 'Account',
     items: [

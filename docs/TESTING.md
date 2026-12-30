@@ -1,9 +1,10 @@
-# Testing (Phase 1)
+# Testing
 
 ## Automated
 
 ```bash
 npm run build      # type check and production build
+npm test           # journal calculations (Node 22.18 or newer)
 npm run test:rls   # isolation and role tests on a throwaway PostgreSQL
 ```
 
@@ -20,10 +21,21 @@ Run once against local PostgreSQL 16, Supabase Auth 2.167, PostgREST 12.2.3 and 
 - Password recovery and login with the new password
 - No horizontal overflow at 360, 390 and 820 px
 
+## Phase 2 end-to-end run, 30 Dec 2026
+
+Run against the same local services plus Supabase Storage. All passed, and the Phase 1 run was repeated successfully:
+
+- Add, edit, archive, restore and delete records; validation of contradicting prices
+- Dashboard figures match hand-calculated values for week, month, quarter, year and custom ranges
+- Search, filters, month navigation and screenshot gallery
+- Screenshot upload, replacement and removal; size and type limits enforced by the server
+- Other traders cannot open a record or read, sign, upload or delete its files
+- No horizontal overflow at 360 px
+
 ## Not yet verified
 
 - A hosted Supabase project and a Vercel deployment
-- Real Supabase Storage: the file policies were tested only against a stand-in table, and there is no upload screen yet
+- Storage on a hosted project (tested only with a locally run Storage service)
 - Real email delivery
 - Physical phones and Safari
 
