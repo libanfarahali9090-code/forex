@@ -1,10 +1,10 @@
 import { METRICS, STATUSES, type Analysis } from './data';
 
-export const primaryLink = 'inline-flex h-11 items-center justify-center rounded-md bg-accent-btn px-4 text-sm font-medium text-white md:h-9';
+export const primaryLink = 'inline-flex h-11 items-center justify-center rounded-md bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9';
 export const plainLink = 'inline-flex h-11 items-center justify-center rounded-md border border-line px-4 text-sm font-medium md:h-9';
 
 const statusColor: Record<string, string> = {
-  planned: 'bg-muted/15 text-muted', in_progress: 'bg-accent/15 text-accent',
+  planned: 'bg-muted/15 text-muted', in_progress: 'border border-line text-text',
   completed: 'bg-success/15 text-success', archived: 'bg-muted/15 text-muted',
 };
 
