@@ -4,13 +4,14 @@
 [data-theme='dark'] {
   color-scheme: dark;
   --bg: #0b1220;
-  --bg-2: #111c2e;
-  --card: #172438;
-  --accent: #3b82f6;
-  --accent-btn: #2563eb;
+  --bg-2: #121d30;
+  --card: #1b2a41;
+  --accent: #22c55e;
+  --accent-btn: #22c55e;
+  --on-accent: #04130a;
   --text: #f8fafc;
-  --muted: #94a3b8;
-  --line: #26364a;
+  --muted: #9fb0c6;
+  --line: #2c3e5a;
   --danger: #f87171;
   --success: #4ade80;
 }
@@ -20,9 +21,10 @@
   --bg: #f5f7fa;
   --bg-2: #ffffff;
   --card: #ffffff;
-  --accent: #2563eb;
-  --accent-btn: #2563eb;
-  --text: #172033;
+  --accent: #15803d;
+  --accent-btn: #15803d;
+  --on-accent: #ffffff;
+  --text: #1b2a41;
   --muted: #64748b;
   --line: #e2e8f0;
   --danger: #b91c1c;
@@ -35,6 +37,7 @@
   --color-card: var(--card);
   --color-accent: var(--accent);
   --color-accent-btn: var(--accent-btn);
+  --color-on-accent: var(--on-accent);
   --color-text: var(--text);
   --color-muted: var(--muted);
   --color-line: var(--line);
@@ -72,4 +75,15 @@ dialog {
 
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
+}
+
+/* White panels for headline figures: the colours inside switch to suit a white background. */
+.panel-white {
+  --card: #ffffff;
+  --text: #0b1220;
+  --muted: #526077;
+  --line: #e2e8f0;
+  --success: #15803d;
+  --danger: #b91c1c;
+  color: var(--text);
 }
