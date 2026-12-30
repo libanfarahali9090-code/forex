@@ -1,12 +1,13 @@
+import { ArrowLeft, Plus } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Button, Card, Empty, ErrorNote, Modal, PageHeader, Spinner, useToast } from '../../components/ui';
+import { Button, Card, Empty, ErrorNote, Modal, Spinner, useToast } from '../../components/ui';
 import { cumulativeR } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
-import { ResultText } from '../journal/JournalPage';
-import { analyse, deleteProject, fetchRows, STATUSES, type HistoryTrade, type Project, type Row } from './data';
-import { plainLink, primaryLink, Tiles } from './shared';
+import { RecordList, Summary } from '../records';
+import { analyse, deleteProject, fetchRows, type HistoryTrade, type Project, type Row } from './data';
+import { plainLink, primaryLink, StatusChip } from './shared';
 
 const RChart = lazy(() => import('../RChart'));
 const PAGE = 15;
@@ -71,41 +72,36 @@ export default function ProjectPage() {
 
   return (
     <>
-      <Link to="/backtest" className="mb-2 inline-block py-2 text-sm text-accent">Back to laboratory</Link>
-      <PageHeader title={project.name} action={
+      <Link to="/backtest" className="mb-2 inline-flex items-center gap-1 py-2 text-sm text-accent"><ArrowLeft className="size-4" aria-hidden />Back to laboratory</Link>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight break-words">{project.name}</h1>
+            <StatusChip status={project.status} />
+          </div>
+          <p className="text-sm text-muted">{project.instrument}, {project.strategy}. {formatDate(project.start_date)} to {formatDate(project.end_date)}.</p>
+          {project.description && <p className="mt-2 max-w-prose text-sm break-words whitespace-pre-wrap">{project.description}</p>}
+        </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="trades/new" className={primaryLink}>Add historical record</Link>
+          <Link to="trades/new" className={`${primaryLink} gap-2`}><Plus className="size-4" aria-hidden />Add historical record</Link>
           <Link to="edit" className={plainLink}>Edit project</Link>
           <Button variant="danger" onClick={() => setConfirming(true)}>Delete</Button>
         </div>
-      } />
+      </div>
       <ErrorNote>{error}</ErrorNote>
-      <div className="grid gap-4">
-        <Card>
-          <p className="text-sm">{project.instrument} · {project.strategy} · {STATUSES[project.status]}</p>
-          <p className="text-sm text-muted">{formatDate(project.start_date)} to {formatDate(project.end_date)}</p>
-          {project.description && <p className="mt-2 text-sm break-words whitespace-pre-wrap">{project.description}</p>}
-        </Card>
-        <Tiles analysis={analysis} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <Summary figures={analysis} />
         <Card title="Cumulative R">
           {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
             : <Empty>Add records to see the curve.</Empty>}
         </Card>
-        <Card title="Historical records">
-          {!list ? <Spinner /> : analysis.total === 0 ? <Empty>No historical records yet.</Empty> : (
-            <ul className="divide-y divide-line">
-              {list.trades.map((t) => (
-                <li key={t.id}>
-                  <Link to={`trades/${t.id}`} className="flex justify-between gap-3 py-3 text-sm hover:bg-bg-2">
-                    <span className="min-w-0 truncate">
-                      {formatDate(t.historical_date)} <span className="text-muted uppercase">{t.direction}</span>
-                      <span className="text-muted"> · {[t.timeframe, t.session, t.setup].filter(Boolean).join(' · ')}</span>
-                    </span>
-                    <span className="shrink-0 font-medium tabular-nums"><ResultText trade={t} /></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+        <section aria-label="Historical records">
+          <h2 className="mb-2 text-sm font-semibold">Historical records</h2>
+          {!list ? <Spinner /> : analysis.total === 0 ? <Card><Empty>No historical records yet.</Empty></Card> : (
+            <RecordList rows={list.trades.map((t) => ({
+              id: t.id, to: `trades/${t.id}`, date: t.historical_date, instrument: t.instrument, direction: t.direction,
+              timeframe: t.timeframe, details: [t.session, t.setup], result: t.result, r: t.r_multiple,
+            }))} />
           )}
           {analysis.total > PAGE && (
             <div className="mt-4 flex items-center justify-between gap-3 text-sm">
@@ -114,7 +110,7 @@ export default function ProjectPage() {
               <Button variant="secondary" disabled={(page + 1) * PAGE >= analysis.total} onClick={() => setPage(page + 1)}>Next</Button>
             </div>
           )}
-        </Card>
+        </section>
       </div>
       {confirming && (
         <Modal title="Delete project?" onClose={() => setConfirming(false)}>

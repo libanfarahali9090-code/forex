@@ -1,12 +1,14 @@
+import { ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, Empty, ErrorNote, PageHeader, Select, Spinner } from '../../components/ui';
+import { Button, Card, Empty, ErrorNote, Select, Spinner } from '../../components/ui';
 import { groupRows, periodKey, type Grouping } from '../../lib/stats';
 import { formatDate } from '../../lib/supabase';
 import { useAuth } from '../auth';
+import { Sparkline, Summary, Tabs, tone } from '../records';
 import { INSTRUMENTS } from '../journal/data';
 import { analyse, fetchProjects, fetchRows, MONTHS, STATUSES, type Project, type Row } from './data';
-import { CompareTable, primaryLink, Tiles } from './shared';
+import { CompareTable, primaryLink, StatusChip } from './shared';
 
 const MAX_COMPARE = 4;
 const monthTitle = (key: string) => `${MONTHS[Number(key.slice(5)) - 1].slice(0, 3)} ${key.slice(0, 4)}`;
@@ -20,7 +22,7 @@ function Reports({ projects, rows }: { projects: Project[]; rows: Row[] }) {
   if (!rows.length) return <Card><Empty>No historical records match these filters.</Empty></Card>;
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <Tiles analysis={analyse(rows)} />
+      <Summary figures={analyse(rows)} />
       <Card title="Performance by period">
         <div className="mb-3 max-w-xs">
           <Select label="Report type" value={grouping} onChange={(e) => setGrouping(e.target.value as Grouping)}>
@@ -64,7 +66,15 @@ export default function LabPage() {
     setParams(next, { replace: true });
   }
 
-  const header = <PageHeader title="Backtesting Laboratory" action={<Link to="/backtest/new" className={primaryLink}>New project</Link>} />;
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Backtesting Laboratory</h1>
+        <p className="text-sm text-muted">Historical simulation, kept separate from your trading journal.</p>
+      </div>
+      <Link to="/backtest/new" className={`${primaryLink} gap-2`}><Plus className="size-4" aria-hidden />New project</Link>
+    </div>
+  );
   if (!data) return <>{header}{error ? <ErrorNote>{error}</ErrorNote> : <Spinner />}</>;
 
   const projects = data.projects.filter((p) =>
@@ -78,18 +88,15 @@ export default function LabPage() {
   const years = [...new Set(data.projects.map((p) => String(p.year)))];
   const strategies = [...new Set(data.projects.map((p) => p.strategy))].sort();
   const compared = data.projects.filter((p) => selected.includes(p.id));
-  const tab = (active: boolean) =>
-    `inline-flex h-11 items-center border-b-2 px-3 text-sm font-medium md:h-9 ${active ? 'border-accent text-text' : 'border-transparent text-muted'}`;
 
   return (
-    <>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {header}
-      <p className="-mt-3 mb-3 text-xs text-muted">Historical simulation. These figures are never mixed with your trading journal.</p>
-      <div className="mb-3 flex gap-1 border-b border-line">
-        <button type="button" className={tab(view === 'projects')} onClick={() => set('view', '')}>Projects</button>
-        <button type="button" className={tab(view === 'reports')} onClick={() => set('view', 'reports')}>Reports</button>
+      <div>
+        <Tabs label="Laboratory view" value={view} options={[['projects', 'Projects'], ['reports', 'Reports']]}
+          onChange={(v) => set('view', v === 'reports' ? v : '')} />
       </div>
-      <Card className="mb-4">
+      <Card>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           <Select label="Year" value={get('year')} onChange={(e) => set('year', e.target.value)}>
             <option value="">All</option>{years.map((y) => <option key={y}>{y}</option>)}
@@ -108,6 +115,7 @@ export default function LabPage() {
 
       {view === 'reports' ? <Reports projects={data.projects} rows={rows} /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          {rows.length > 0 && <Summary figures={analyse(rows)} />}
           {compared.length >= 2 && (
             <Card title="Project comparison">
               <CompareTable label="Project comparison" columns={compared.map((p) => ({
@@ -124,37 +132,50 @@ export default function LabPage() {
               {groupRows(projects, (p) => `${p.year}-${String(p.month ?? 0).padStart(2, '0')}`).reverse().map(([key, list]) => {
                 const month = Number(key.slice(5));
                 return (
-                  <Card key={key} title={`${key.slice(0, 4)} · ${month ? MONTHS[month - 1] : 'Multi-month'}`}>
+                  <section key={key} className="overflow-hidden rounded-lg border border-line bg-card">
+                    <h2 className="border-b border-line bg-bg-2 px-4 py-2.5 text-sm font-semibold">
+                      {month ? `${MONTHS[month - 1]} ${key.slice(0, 4)}` : `${key.slice(0, 4)}, several months`}
+                    </h2>
                     <ul className="divide-y divide-line">
                       {list.map((p) => {
-                        const a = analyse(byProject.get(p.id) ?? []);
+                        const projectRows = byProject.get(p.id) ?? [];
+                        const a = analyse(projectRows);
                         const checked = selected.includes(p.id);
                         return (
-                          <li key={p.id} className="flex items-start gap-2 py-2">
-                            <label className="flex size-11 shrink-0 items-center justify-center md:size-9">
-                              <input type="checkbox" className="size-4" checked={checked}
+                          <li key={p.id} className={`flex items-start gap-1 pl-2 ${checked ? 'bg-accent/10' : ''}`}>
+                            <label className="mt-2 flex size-11 shrink-0 items-center justify-center md:mt-4 md:size-9">
+                              <input type="checkbox" className="size-4 accent-accent" checked={checked}
                                 disabled={!checked && selected.length >= MAX_COMPARE} aria-label={`Compare ${p.name}`}
                                 onChange={(e) => setSelected(e.target.checked ? [...selected, p.id] : selected.filter((i) => i !== p.id))} />
                             </label>
-                            <Link to={`/backtest/${p.id}`} className="grid min-w-0 flex-1 gap-x-4 py-1 text-sm hover:bg-bg-2 md:grid-cols-[1fr_auto]">
-                              <span className="truncate font-medium">{p.instrument} · {p.name}</span>
-                              <span className="text-muted md:text-right">{STATUSES[p.status]}</span>
-                              <span className="truncate text-muted">{p.strategy} · {formatDate(p.start_date)} to {formatDate(p.end_date)}</span>
-                              <span className="text-muted tabular-nums md:text-right">
-                                {a.total} records · {a.winRate === null ? 'no win rate' : `${a.winRate}% wins`} · {a.netR}R
+                            <Link to={`/backtest/${p.id}`} className="grid min-w-0 flex-1 grid-cols-3 items-center gap-x-4 gap-y-3 py-4 pr-4 hover:bg-bg-2 md:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4.5rem_6rem_1rem]">
+                              <span className="col-span-3 min-w-0 md:col-span-1">
+                                <span className="flex items-center gap-2">
+                                  <span className="truncate font-semibold">{p.name}</span><StatusChip status={p.status} />
+                                </span>
+                                <span className="block truncate text-xs text-muted">{p.instrument}, {p.strategy}</span>
+                                <span className="block truncate text-xs text-muted">{formatDate(p.start_date)} to {formatDate(p.end_date)}</span>
                               </span>
+                              {[['Records', String(a.total), ''], ['Win rate', a.winRate === null ? '—' : `${a.winRate}%`, ''], ['Net R', `${a.netR}R`, tone(a.netR)]].map(([name, value, color]) => (
+                                <span key={name} className="md:text-right">
+                                  <span className="block text-xs text-muted">{name}</span>
+                                  <span className={`block text-sm font-semibold tabular-nums ${color}`}>{value}</span>
+                                </span>
+                              ))}
+                              <span className="hidden md:block"><Sparkline rows={projectRows} /></span>
+                              <ChevronRight className="hidden size-4 text-muted md:block" aria-hidden />
                             </Link>
                           </li>
                         );
                       })}
                     </ul>
-                  </Card>
+                  </section>
                 );
               })}
             </>
           )}
         </div>
       )}
-    </>
+    </div>
   );
 }
