@@ -114,7 +114,7 @@ export default function JournalPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Trading Journal</h1>
           <p className="text-sm text-muted">Your demo and manual trades, and what you learned from them.</p>
         </div>
-        <Link to="/journal/new" className="inline-flex h-11 items-center gap-2 rounded-md bg-accent-btn px-4 text-sm font-medium text-white md:h-9">
+        <Link to="/journal/new" className="inline-flex h-11 items-center gap-2 rounded-md bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9">
           <Plus className="size-4" aria-hidden />Add record
         </Link>
       </div>
