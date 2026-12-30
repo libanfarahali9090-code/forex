@@ -27,7 +27,7 @@ const centre: Record<Rail, string> = { always: 'justify-center', tablet: 'justif
 
 const row = 'relative flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm transition-colors';
 const idle = 'text-muted hover:bg-card hover:text-text';
-const active = 'bg-accent/15 font-medium text-text before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-accent';
+const active = 'bg-accent-btn font-medium text-on-accent';
 
 function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rail; onNavigate?: () => void }) {
   return items.map(({ to, label: text, icon: Icon }) => (
@@ -37,7 +37,7 @@ function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rai
     >
       {({ isActive }) => (
         <>
-          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />
+          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-on-accent' : ''}`} aria-hidden />
           <span className={label[rail]}>{text}</span>
         </>
       )}
@@ -54,7 +54,7 @@ function AccountBlock({ rail, onNavigate }: { rail: Rail; onNavigate?: () => voi
       {profile?.role === 'admin' && <Items items={admin} rail={rail} onNavigate={onNavigate} />}
       <Items items={account} rail={rail} onNavigate={onNavigate} />
       <div className={`mt-2 flex items-center gap-2 ${rail === 'never' ? '' : rail === 'always' ? 'flex-col' : 'flex-col lg:flex-row'}`}>
-        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-white">
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-on-accent">
           {name.charAt(0).toUpperCase()}
         </span>
         <span className={`min-w-0 flex-1 ${label[rail]}`}>
@@ -112,7 +112,7 @@ function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-bg-2 pb-[env(safe-area-inset-bottom)] md:hidden">
       {workspace.slice(0, 2).map(link)}
       <Link to="/journal/new" aria-label="New trade" className="flex items-center justify-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-accent-btn text-white">
+        <span className="flex size-12 items-center justify-center rounded-full bg-accent-btn text-on-accent">
           <Plus className="size-6" aria-hidden />
         </span>
       </Link>
@@ -148,7 +148,7 @@ export default function Layout() {
           </button>
         </div>
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
-          <Link to="/journal/new" title="New trade" className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent-btn text-sm font-medium text-white hover:brightness-110">
+          <Link to="/journal/new" title="New trade" className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent-btn text-sm font-medium text-on-accent hover:brightness-110">
             <Plus className="size-4.5" aria-hidden />
             <span className={label[rail]}>New trade</span>
           </Link>

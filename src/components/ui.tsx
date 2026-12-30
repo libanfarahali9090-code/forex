@@ -6,7 +6,7 @@ import {
 
 type Variant = 'primary' | 'secondary' | 'danger';
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-btn text-white border-transparent hover:brightness-110',
+  primary: 'bg-accent-btn text-on-accent border-transparent hover:brightness-110',
   secondary: 'bg-transparent text-text border-line hover:bg-bg-2',
   danger: 'bg-transparent text-danger border-line hover:bg-bg-2',
 };
