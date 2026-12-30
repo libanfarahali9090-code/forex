@@ -123,7 +123,7 @@ export default function TraderDashboard() {
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             {tiles.map(([label, value]) => (
-              <Card key={label}>
+              <Card key={label} className="panel-white">
                 <p className="text-xs text-muted">{label}</p>
                 <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
               </Card>

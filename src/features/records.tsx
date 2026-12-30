@@ -23,7 +23,7 @@ export function Summary({ figures: f }: { figures: Figures }) {
     { label: 'Profit factor', value: f.profitFactor === null ? '—' : String(f.profitFactor), detail: f.maxDrawdown === undefined ? undefined : `Max drawdown ${f.maxDrawdown}R` },
   ];
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
+    <dl className="panel-white grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
       {cells.map((c, i) => (
         <div key={c.label} className="min-w-0 bg-card p-4">
           <dt className="text-xs text-muted">{c.label}</dt>
@@ -49,7 +49,7 @@ export function Tabs({ label, value, options, onChange }: {
     <div role="group" aria-label={label} className="inline-flex rounded-lg border border-line bg-bg-2 p-1">
       {options.map(([key, text]) => (
         <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
-          className={`h-9 rounded-md px-4 text-sm font-medium md:h-8 ${value === key ? 'bg-accent-btn text-white' : 'text-muted hover:text-text'}`}>
+          className={`h-9 rounded-md px-4 text-sm font-medium md:h-8 ${value === key ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
           {text}
         </button>
       ))}
@@ -59,7 +59,7 @@ export function Tabs({ label, value, options, onChange }: {
 
 const chips: Record<Outcome, string> = {
   win: 'bg-success/15 text-success', loss: 'bg-danger/15 text-danger',
-  breakeven: 'bg-muted/15 text-muted', open: 'bg-accent/15 text-accent',
+  breakeven: 'bg-muted/15 text-muted', open: 'border border-line text-text',
 };
 
 export const ResultChip = ({ result }: { result: Outcome }) => (
