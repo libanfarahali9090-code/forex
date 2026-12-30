@@ -1,53 +1,96 @@
-import { FlaskConical, LayoutDashboard, LogOut, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Settings, User, Users, X } from 'lucide-react';
-import { useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Ellipsis, FlaskConical, LayoutDashboard, LogOut, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
+import Sessions from './Sessions';
 
 // Later phases add their entries here once the pages work.
-const groups = [
-  { title: 'Workspace', items: [
-    { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/journal', label: 'Trading Journal', icon: NotebookPen },
-    { to: '/backtest', label: 'Backtesting Laboratory', icon: FlaskConical },
-  ] },
-  {
-    title: 'Account',
-    items: [
-      { to: '/profile', label: 'Profile', icon: User },
-      { to: '/settings', label: 'Settings', icon: Settings },
-    ],
-  },
-  { title: 'Admin', adminOnly: true, items: [{ to: '/admin/traders', label: 'Trader Management', icon: Users }] },
+const workspace = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/journal', label: 'Journal', icon: NotebookPen },
+  { to: '/backtest', label: 'Backtesting', icon: FlaskConical },
 ];
+const account = [
+  { to: '/profile', label: 'Profile', icon: User },
+  { to: '/settings', label: 'Settings', icon: Settings },
+];
+const admin = [{ to: '/admin/traders', label: 'Traders', icon: Users }];
 
 function readCollapsed() {
   try { return localStorage.getItem('sidebar') === 'collapsed'; } catch { return false; }
 }
 
-function Nav({ collapsed, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
+/** `rail` hides labels: 'always' when collapsed, otherwise only below the lg breakpoint. */
+type Rail = 'always' | 'tablet' | 'never';
+const label: Record<Rail, string> = { always: 'sr-only', tablet: 'sr-only lg:not-sr-only', never: '' };
+const centre: Record<Rail, string> = { always: 'justify-center', tablet: 'justify-center lg:justify-start', never: '' };
+
+const row = 'relative flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm transition-colors';
+const idle = 'text-muted hover:bg-card hover:text-text';
+const active = 'bg-accent/15 font-medium text-text before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-accent';
+
+function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rail; onNavigate?: () => void }) {
+  return items.map(({ to, label: text, icon: Icon }) => (
+    <NavLink
+      key={to} to={to} end={to === '/'} onClick={onNavigate} title={text}
+      className={({ isActive }) => `${row} ${centre[rail]} ${isActive ? active : idle}`}
+    >
+      {({ isActive }) => (
+        <>
+          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />
+          <span className={label[rail]}>{text}</span>
+        </>
+      )}
+    </NavLink>
+  ));
+}
+
+/** Account links, admin links and sign out. Shared by the sidebar and the phone menu. */
+function AccountBlock({ rail, onNavigate }: { rail: Rail; onNavigate?: () => void }) {
   const { profile, signOut } = useAuth();
-  const item = 'flex h-11 items-center gap-3 rounded-md px-3 text-sm md:h-9';
+  const name = profile?.full_name || profile?.email || '';
   return (
-    <nav aria-label="Main" className="flex flex-1 flex-col gap-5 overflow-y-auto p-3">
-      {groups.filter((g) => !g.adminOnly || profile?.role === 'admin').map((group) => (
-        <div key={group.title}>
-          <p className={`mb-1 px-3 text-xs font-medium uppercase tracking-wider text-muted ${collapsed ? 'sr-only' : ''}`}>{group.title}</p>
-          {group.items.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to} to={to} end={to === '/'} onClick={onNavigate} title={label}
-              className={({ isActive }) => `${item} ${isActive ? 'bg-card font-medium text-accent' : 'text-muted hover:text-text'}`}
-            >
-              <Icon className="size-4 shrink-0" aria-hidden />
-              <span className={collapsed ? 'sr-only' : ''}>{label}</span>
-            </NavLink>
-          ))}
+    <div className="grid gap-1 border-t border-line pt-3">
+      {profile?.role === 'admin' && <Items items={admin} rail={rail} onNavigate={onNavigate} />}
+      <Items items={account} rail={rail} onNavigate={onNavigate} />
+      <div className={`mt-2 flex items-center gap-2 ${rail === 'never' ? '' : rail === 'always' ? 'flex-col' : 'flex-col lg:flex-row'}`}>
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-white">
+          {name.charAt(0).toUpperCase()}
+        </span>
+        <span className={`min-w-0 flex-1 ${label[rail]}`}>
+          <span className="block truncate text-sm font-medium">{name}</span>
+          <span className="block text-xs text-muted capitalize">{profile?.role}</span>
+        </span>
+        <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out"
+          className={`flex size-11 shrink-0 items-center justify-center rounded-md ${idle}`}>
+          <LogOut className="size-4.5" aria-hidden />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Phone menu, opened from the bottom bar. A native dialog keeps focus inside and closes on Escape. */
+function MoreSheet({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal(); }, []);
+  return (
+    <dialog
+      ref={ref} aria-label="More" onClose={onClose}
+      onClick={(e) => { if (e.target === ref.current) onClose(); }}
+      className="mb-0 w-full max-w-none rounded-t-2xl border-t border-line bg-bg-2 p-0 md:hidden"
+    >
+      <div className="grid gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-semibold">More</h2>
+          <button type="button" onClick={onClose} aria-label="Close menu" className={`flex size-11 items-center justify-center rounded-md ${idle}`}>
+            <X className="size-5" />
+          </button>
         </div>
-      ))}
-      <button type="button" onClick={signOut} title="Sign out" className={`${item} mt-auto text-muted hover:text-text`}>
-        <LogOut className="size-4 shrink-0" aria-hidden />
-        <span className={collapsed ? 'sr-only' : ''}>Sign out</span>
-      </button>
-    </nav>
+        <Sessions />
+        <AccountBlock rail="never" onNavigate={onClose} />
+      </div>
+    </dialog>
   );
 }
 
@@ -55,57 +98,75 @@ const Brand = () => (
   <span className="text-sm font-bold tracking-widest">FOREX <span className="text-accent">COMMAND</span></span>
 );
 
+function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
+  const { pathname } = useLocation();
+  const tab = 'flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem]';
+  const inMore = [...account, ...admin].some((i) => pathname.startsWith(i.to));
+  const link = ({ to, label: text, icon: Icon }: (typeof workspace)[number]) => (
+    <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `${tab} ${isActive ? 'font-medium text-accent' : 'text-muted'}`}>
+      <Icon className="size-5" aria-hidden />
+      {text}
+    </NavLink>
+  );
+  return (
+    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-bg-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+      {workspace.slice(0, 2).map(link)}
+      <Link to="/journal/new" aria-label="New trade" className="flex items-center justify-center">
+        <span className="flex size-12 items-center justify-center rounded-full bg-accent-btn text-white">
+          <Plus className="size-6" aria-hidden />
+        </span>
+      </Link>
+      {workspace.slice(2).map(link)}
+      <button type="button" onClick={onMore} aria-haspopup="dialog" aria-expanded={more} className={`${tab} ${inMore ? 'font-medium text-accent' : 'text-muted'}`}>
+        <Ellipsis className="size-5" aria-hidden />
+        More
+      </button>
+    </nav>
+  );
+}
+
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
-  const [open, setOpen] = useState(false);
+  const [more, setMore] = useState(false);
   const { pathname } = useLocation();
-  const { profile } = useAuth();
+  // Tablets always get the compact rail.
+  const rail: Rail = collapsed ? 'always' : 'tablet';
 
   function toggle() {
     setCollapsed(!collapsed);
     try { localStorage.setItem('sidebar', collapsed ? 'open' : 'collapsed'); } catch { /* preference only */ }
   }
 
-  const icon = 'flex size-11 items-center justify-center rounded-md text-muted hover:text-text md:size-9';
   return (
     <div className="flex min-h-dvh">
-      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${collapsed ? 'w-16' : 'w-16 lg:w-60'}`}>
-        <div className="flex h-14 items-center justify-center gap-2 border-b border-line px-3 lg:justify-between">
+      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${collapsed ? 'w-18' : 'w-18 lg:w-64'}`}>
+        <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${collapsed ? '' : 'lg:justify-between lg:pl-4'}`}>
           {!collapsed && <span className="hidden lg:inline"><Brand /></span>}
-          <button type="button" onClick={toggle} className={`${icon} hidden lg:flex`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          <span className="text-sm font-bold text-accent lg:hidden" aria-hidden>FC</span>
+          <button type="button" onClick={toggle} className={`hidden size-9 items-center justify-center rounded-md lg:flex ${idle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </button>
-          <span className="text-sm font-bold text-accent lg:hidden" aria-hidden>FC</span>
         </div>
-        {/* Tablets always get the compact rail. */}
-        <div className="hidden min-h-0 flex-1 flex-col lg:flex"><Nav collapsed={collapsed} /></div>
-        <div className="flex min-h-0 flex-1 flex-col lg:hidden"><Nav collapsed /></div>
-      </aside>
-
-      {open && (
-        <div className="fixed inset-0 z-20 md:hidden">
-          <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-line bg-bg-2">
-            <div className="flex h-14 items-center justify-between border-b border-line pr-2 pl-4">
-              <Brand />
-              <button type="button" className={icon} aria-label="Close menu" onClick={() => setOpen(false)}><X className="size-5" /></button>
-            </div>
-            <Nav onNavigate={() => setOpen(false)} />
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+          <Link to="/journal/new" title="New trade" className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent-btn text-sm font-medium text-white hover:brightness-110">
+            <Plus className="size-4.5" aria-hidden />
+            <span className={label[rail]}>New trade</span>
+          </Link>
+          <nav aria-label="Main" className="grid gap-1"><Items items={workspace} rail={rail} /></nav>
+          <div className="mt-auto grid gap-3">
+            {!collapsed && <div className="hidden lg:block"><Sessions /></div>}
+            <AccountBlock rail={rail} />
           </div>
         </div>
-      )}
+      </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-bg-2 px-3 md:px-6">
-          <button type="button" className={`${icon} md:hidden`} aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
-            <Menu className="size-5" />
-          </button>
-          <span className="md:hidden"><Brand /></span>
-          <span className="ml-auto hidden truncate text-sm text-muted md:inline">{profile?.full_name || profile?.email}</span>
-          <span className="w-11 md:hidden" />
-        </header>
-        <main key={pathname} className="mx-auto max-w-6xl p-4 md:p-6"><Outlet /></main>
+        <header className="flex h-14 items-center justify-center border-b border-line bg-bg-2 md:hidden"><Brand /></header>
+        <main key={pathname} className="mx-auto max-w-6xl p-4 pb-24 md:p-6"><Outlet /></main>
       </div>
+
+      <TabBar more={more} onMore={() => setMore(true)} />
+      {more && <MoreSheet onClose={() => setMore(false)} />}
     </div>
   );
 }
