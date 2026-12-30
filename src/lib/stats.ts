@@ -116,3 +116,41 @@ export function shiftMonth(value: string, by: number): string {
   const [y, m] = value.split('-').map(Number);
   return iso(utc(y, m - 1 + by, 1)).slice(0, 7);
 }
+
+export type HistoryRow = StatRow & { created_at?: string };
+
+const chronological = (a: HistoryRow, b: HistoryRow) =>
+  a.trade_date.localeCompare(b.trade_date) || (a.created_at ?? '').localeCompare(b.created_at ?? '');
+
+/** Largest fall in cumulative R from an earlier peak (starting at zero), record by record. */
+export function maxDrawdown(rows: HistoryRow[]): number {
+  let total = 0;
+  let peak = 0;
+  let worst = 0;
+  for (const t of [...rows].sort(chronological)) {
+    if (t.result === 'open' || t.r_multiple === null) continue;
+    total += Number(t.r_multiple);
+    peak = Math.max(peak, total);
+    worst = Math.max(worst, peak - total);
+  }
+  return round(worst);
+}
+
+export type Grouping = 'month' | 'quarter' | 'year';
+
+export function periodKey(date: string, grouping: Grouping): string {
+  if (grouping === 'year') return date.slice(0, 4);
+  if (grouping === 'month') return date.slice(0, 7);
+  return `${date.slice(0, 4)} Q${Math.ceil(Number(date.slice(5, 7)) / 3)}`;
+}
+
+export function groupRows<T>(rows: T[], key: (row: T) => string): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const k = key(row);
+    const list = groups.get(k);
+    if (list) list.push(row);
+    else groups.set(k, [row]);
+  }
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+}

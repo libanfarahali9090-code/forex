@@ -52,7 +52,7 @@ export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLS
 }
 
 export const Card = ({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) => (
-  <section className={`rounded-lg border border-line bg-card p-4 md:p-5 ${className}`}>
+  <section className={`min-w-0 rounded-lg border border-line bg-card p-4 md:p-5 ${className}`}>
     {title && <h2 className="mb-4 text-sm font-semibold">{title}</h2>}
     {children}
   </section>

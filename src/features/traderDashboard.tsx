@@ -13,6 +13,36 @@ const PERIODS: [Period | 'custom', string][] = [
 ];
 type Recent = Pick<Trade, 'id' | 'instrument' | 'direction' | 'trade_date' | 'result' | 'r_multiple'>;
 
+// Kept apart from the journal figures: a different table, its own card and its own label.
+function BacktestProgress() {
+  const owner = useAuth().profile!.id;
+  const [data, setData] = useState<{ records: number; status: string[] }>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    void Promise.all([
+      supabase.from('backtest_trades').select('id', { count: 'exact', head: true }).eq('owner_id', owner),
+      supabase.from('backtest_projects').select('status').eq('owner_id', owner).limit(1000),
+    ]).then(([trades, projects]) => {
+      if (trades.error || projects.error) return setFailed(true);
+      setData({ records: trades.count ?? 0, status: projects.data.map((p) => p.status as string) });
+    });
+  }, [owner]);
+
+  const count = (s: string) => data?.status.filter((x) => x === s).length ?? 0;
+  return (
+    <Card title="Backtesting progress (historical simulation)">
+      {failed ? <ErrorNote>Could not load backtesting progress.</ErrorNote> : !data ? <Spinner /> : (
+        <p className="text-sm text-muted">
+          {data.status.length} projects: {count('in_progress')} in progress, {count('completed')} completed, {count('planned')} planned.
+          {' '}{data.records} historical records.
+        </p>
+      )}
+      <Link to="/backtest" className="mt-2 inline-block py-2 text-sm text-accent">Open the laboratory</Link>
+    </Card>
+  );
+}
+
 export default function TraderDashboard() {
   const profile = useAuth().profile!;
   const today = todayIn(profile.timezone);
@@ -109,6 +139,7 @@ export default function TraderDashboard() {
           </Card>
         </>
       )}
+      <BacktestProgress />
       <Card title="Recent activity">
         {!recent ? <Spinner /> : recent.length === 0 ? (
           <Empty>Nothing recorded yet. <Link to="/journal/new" className="text-accent">Add your first record</Link></Empty>

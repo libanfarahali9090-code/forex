@@ -8,10 +8,10 @@ import {
   checkImage, INSTRUMENTS, MISTAKES, removeAttachments, RESULTS, saveScreenshot, TIMEFRAMES,
   type Attachment, type Kind, type Trade,
 } from './data';
+import { KINDS, ScreenshotFields } from './ScreenshotFields';
 
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
-const KINDS: Kind[] = ['before', 'after'];
 
 function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment[] }) {
   const profile = useAuth().profile!;
@@ -147,37 +147,8 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
         </div>
       </Card>
 
-      <Card title="Screenshots">
-        <div className="grid gap-4 md:grid-cols-2">
-          {KINDS.map((kind) => {
-            const has = existing.some((a) => a.kind === kind);
-            return (
-              <div key={kind} className="grid content-start gap-1.5">
-                <label className="grid gap-1.5 text-sm font-medium">
-                  {kind === 'before' ? 'Before screenshot' : 'After screenshot'}
-                  <input type="file" accept="image/png,image/jpeg,image/webp"
-                    className="min-h-11 w-full text-sm font-normal text-muted file:mr-3 file:h-11 file:rounded-md file:border file:border-line file:bg-bg-2 file:px-3 file:text-text md:file:h-9"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      const problem = file ? checkImage(file) : '';
-                      setError(problem);
-                      if (problem) e.target.value = '';
-                      setFiles((old) => ({ ...old, [kind]: problem ? undefined : file }));
-                    }} />
-                </label>
-                <p className="text-xs text-muted">PNG, JPEG or WebP, up to 5 MB.{has && ' Choosing a file replaces the current one.'}</p>
-                {has && !files[kind] && (
-                  <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-8">
-                    <input type="checkbox" className="size-4" checked={removed.includes(kind)}
-                      onChange={(e) => setRemoved(e.target.checked ? [...removed, kind] : removed.filter((k) => k !== kind))} />
-                    Remove current {kind} screenshot
-                  </label>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </Card>
+      <ScreenshotFields has={(kind) => existing.some((a) => a.kind === kind)} files={files} setFiles={setFiles}
+        removed={removed} setRemoved={setRemoved} setError={setError} />
 
       <ErrorNote>{error}</ErrorNote>
       <div className="flex justify-end gap-2">

@@ -32,6 +32,18 @@ Run against the same local services plus Supabase Storage. All passed, and the P
 - Other traders cannot open a record or read, sign, upload or delete its files
 - No horizontal overflow at 360 px
 
+## Phase 3 end-to-end run, 30 Dec 2026
+
+Same local services. All passed, and the Phase 1 and 2 runs were repeated successfully:
+
+- Create, edit, organise (year and month), filter and delete projects; date validation
+- Add, view, edit and delete historical records with screenshots
+- Win rate, average R, profit factor, expectancy and maximum drawdown match hand-calculated values
+- Monthly, quarterly, annual, strategy and project comparisons
+- Journal and backtest figures stay separate
+- Another trader, and the admin's own workspace, cannot see the records
+- No horizontal page overflow at 360 px (wide tables scroll inside their card)
+
 ## Not yet verified
 
 - A hosted Supabase project and a Vercel deployment

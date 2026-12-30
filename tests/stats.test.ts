@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkTrade, computeStats, cumulativeR, periodRange, rMultiple, shiftMonth, todayIn, type StatRow } from '../src/lib/stats.ts';
+import { checkTrade, computeStats, cumulativeR, groupRows, maxDrawdown, periodKey, periodRange, rMultiple, shiftMonth, todayIn, type StatRow } from '../src/lib/stats.ts';
 
 const row = (result: StatRow['result'], r_multiple: number | null, trade_date = '2026-12-01'): StatRow =>
   ({ result, r_multiple, trade_date });
@@ -50,4 +50,19 @@ test('date periods', () => {
   assert.equal(shiftMonth('2026-12', 1), '2027-01');
   assert.equal(shiftMonth('2026-01', -1), '2025-12');
   assert.equal(todayIn('Africa/Nairobi', new Date('2026-12-31T22:00:00Z')), '2027-01-01');
+});
+
+test('maximum drawdown follows record order', () => {
+  const rows = [row('loss', -1, '2025-01-05'), row('win', 3, '2025-01-01'), row('loss', -1, '2025-01-03'), row('win', 1, '2025-01-04'), row('loss', -1, '2025-01-06')];
+  // +3, -1, +1, -1, -1: peak 3, lowest afterwards 1
+  assert.equal(maxDrawdown(rows), 2);
+  assert.equal(maxDrawdown([row('loss', -1), row('loss', -1)]), 2);
+  assert.equal(maxDrawdown([]), 0);
+});
+
+test('grouping by period', () => {
+  assert.equal(periodKey('2025-04-01', 'quarter'), '2025 Q2');
+  assert.equal(periodKey('2025-12-31', 'month'), '2025-12');
+  const groups = groupRows(['2025-07-01', '2024-01-01', '2025-08-01'], (d) => periodKey(d, 'year'));
+  assert.deepEqual(groups.map(([k, v]) => [k, v.length]), [['2024', 1], ['2025', 2]]);
 });
