@@ -1,6 +1,8 @@
 import { Clock, UserCheck, Users, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import AdminSummaries from './admin/summaries';
+import { Announcements } from './dashboardExtras';
 import Donut from '../components/Donut';
 import Sessions from '../components/Sessions';
 import { Badge, Card, Empty, ErrorNote, Spinner, StatTile } from '../components/ui';
@@ -88,6 +90,7 @@ export default function AdminDashboard() {
   if (!data) return <Spinner />;
   return (
     <div className="grid gap-4">
+      <Announcements />
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         <StatTile label="Total traders" value={data.total} icon={Users} />
         <StatTile label="Active traders" value={data.active} icon={UserCheck} tone="success" />
@@ -140,6 +143,8 @@ export default function AdminDashboard() {
           <Link to="/admin/traders" className="mt-2 inline-block py-2 text-sm text-accent">Manage traders</Link>
         </Card>
       </div>
+
+      <AdminSummaries />
 
       <Sessions large />
     </div>

@@ -6,6 +6,7 @@ import { Card, Empty, ErrorNote, Input, Spinner, StatTile } from '../components/
 import { computeStats, cumulativeR, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
+import { Announcements, GoalsAndReminders } from './dashboardExtras';
 import type { Trade } from './journal/data';
 import { ResultText } from './journal/JournalPage';
 
@@ -126,6 +127,7 @@ export default function TraderDashboard() {
   const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
   return (
     <div className="grid gap-4">
+      <Announcements />
       <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
         {PERIODS.map(([value, label]) => (
           <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}
@@ -176,6 +178,7 @@ export default function TraderDashboard() {
         <BacktestProgress />
         <RecentAnalysis />
       </div>
+      <GoalsAndReminders />
       <Card title="Recent activity">
         {!recent ? <Spinner /> : recent.length === 0 ? (
           <Empty>Nothing recorded yet. <Link to="/journal/new" className="text-accent">Add your first record</Link></Empty>

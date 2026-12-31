@@ -12,11 +12,11 @@ Stack: React, Vite, TypeScript, Tailwind CSS, Supabase (PostgreSQL, Auth, Storag
 | 2 | Trader dashboard and trading journal | Done |
 | 3 | Backtesting laboratory | Done |
 | 4 | News and market analysis | Done |
-| 5 | Trading library and personal journal | Not started |
-| 6 | Admin management and reporting | Not started |
-| 7 | Testing, security audit and deployment | Not started |
+| 5 | Trading library and personal journal | Done |
+| 6 | Admin management, reporting, goals | Done |
+| 7 | Testing, security audit and deployment | Tested locally; check the hosted site |
 
-The database tables, row level security and private storage buckets for later phases already exist.
+Run every file in `supabase/migrations/` in name order. See [Setup](docs/SETUP.md).
 
 ## Run
 
@@ -34,7 +34,7 @@ npm run dev
 ```
 src/app          routes and guards
 src/components   design system and navigation
-src/features     auth, dashboard, journal, backtest, news, analysis, account, trader management
+src/features     auth, dashboard, journal, backtest, chart, news, analysis, library, personal journal, reports, goals, admin
 src/lib          Supabase client and shared types
 supabase/        migrations, create-trader function, security tests
 ```

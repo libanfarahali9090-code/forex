@@ -1,7 +1,8 @@
-import { BookHeart, BookOpen, ChartCandlestick, ChartLine, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
+import { Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, ChartLine, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
+import { useBrand } from '../lib/brand';
 import Sessions from './Sessions';
 import ThemeToggle from './ThemeToggle';
 
@@ -17,12 +18,21 @@ const research = [
   { to: '/analysis', label: 'Analysis', icon: ChartCandlestick },
   { to: '/library', label: 'Library', icon: BookOpen },
 ];
-const personal = [{ to: '/personal', label: 'Personal journal', icon: BookHeart }];
+const personal = [
+  { to: '/personal', label: 'Personal journal', icon: BookHeart },
+  { to: '/reports', label: 'Reports', icon: ChartColumn },
+  { to: '/goals', label: 'Goals', icon: Target },
+];
 const account = [
   { to: '/profile', label: 'Profile', icon: User },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
-const admin = [{ to: '/admin/traders', label: 'Traders', icon: Users }];
+const admin = [
+  { to: '/admin/traders', label: 'Traders', icon: Users },
+  { to: '/admin/content', label: 'Content', icon: FolderCog },
+  { to: '/admin/activity', label: 'Activity', icon: Activity },
+  { to: '/admin/system', label: 'System', icon: SlidersHorizontal },
+];
 
 function readCollapsed() {
   try { return localStorage.getItem('sidebar') === 'collapsed'; } catch { return false; }
@@ -104,12 +114,16 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-const Brand = () => (
-  <span className="flex items-center gap-2 text-sm font-bold tracking-wide">
-    <ChartCandlestick className="size-5 text-accent" aria-hidden />
-    <span>FOREX <span className="text-accent">COMMAND</span></span>
-  </span>
-);
+function Brand() {
+  const { name, logo } = useBrand();
+  const [first, ...rest] = name.split(' ');
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-sm font-bold tracking-wide">
+      {logo ? <img src={logo} alt="" className="size-5 shrink-0 object-contain" /> : <ChartCandlestick className="size-5 shrink-0 text-accent" aria-hidden />}
+      <span className="truncate">{first} <span className="text-accent">{rest.join(' ')}</span></span>
+    </span>
+  );
+}
 
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
   const { pathname } = useLocation();
@@ -122,7 +136,7 @@ function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
     </NavLink>
   );
   return (
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-bg-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav aria-label="Main" className="print:hidden fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-bg-2 pb-[env(safe-area-inset-bottom)] md:hidden">
       {workspace.slice(0, 2).map(link)}
       <Link to="/journal/new" aria-label="New trade" className="flex items-center justify-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-accent-btn text-on-accent">
@@ -156,7 +170,7 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${compact ? 'w-18' : 'w-18 lg:w-64'}`}>
+      <aside className={`print:hidden sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${compact ? 'w-18' : 'w-18 lg:w-64'}`}>
         <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${compact ? '' : 'lg:justify-between lg:pl-4'}`}>
           {!compact && <span className="hidden lg:inline"><Brand /></span>}
           <span className={`text-sm font-bold text-accent ${compact ? '' : 'lg:hidden'}`} aria-hidden>FC</span>
@@ -184,7 +198,7 @@ export default function Layout() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-bg-2 pl-4 pr-2 md:h-16 md:justify-end md:px-6">
+        <header className="print:hidden flex h-14 items-center justify-between gap-3 border-b border-line bg-bg-2 pl-4 pr-2 md:h-16 md:justify-end md:px-6">
           <span className="md:hidden"><Brand /></span>
           <div className="flex items-center gap-2">
             <ThemeToggle />

@@ -72,3 +72,15 @@ The function's secret key is supplied by Supabase. Never put a secret or `servic
 1. Import the GitHub repository in Vercel. The framework preset is **Vite**.
 2. Add the two `VITE_` variables.
 3. Deploy, then put the deployed address into the Supabase URL settings and `ALLOWED_ORIGIN`.
+
+## Updating an existing database
+
+If migrations 1 to 3 are already applied, run `20261230000004_research.sql` and then `20261231000005_platform.sql` in the SQL editor. Both are safe to run again.
+
+## Journal access for an administrator
+
+Personal journals are private. To let one administrator read them, run this in the SQL editor:
+
+```sql
+update public.profiles set can_view_journals = true where email = 'admin@example.com' and role = 'admin';
+```

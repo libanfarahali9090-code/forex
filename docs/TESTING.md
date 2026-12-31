@@ -53,6 +53,19 @@ Run after merging the redesigned navigation and record screens. Same local servi
 - Sharing an analysis and its screenshot, revoking it, and the database enforcing the sharing permission
 - No horizontal page overflow at 360 px
 
+## Phases 5 to 7 run, 31 Dec 2026
+
+Run on the latest interface. Same local services. 116 browser checks, 17 unit tests and the database permission tests passed:
+
+- Library uploads, reading progress, private notes, shared books and resources
+- Personal journal entries, reviews, calendar, attachments; hidden from other traders and from an administrator without journal access
+- Reports for every period, CSV export, print to PDF, individual and combined admin reports, journal and backtest kept separate
+- Goals and daily checklist, dashboard reminders
+- Announcements, categories, activity log, system settings; traders blocked from all of them by the database
+- No horizontal page overflow at 360 px on the new pages
+
+Not covered by these runs: the backtest chart page and reading prices from screenshots.
+
 ## Not yet verified
 
 - A hosted Supabase project and a Vercel deployment

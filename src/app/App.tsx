@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { Button, ErrorNote, Spinner } from '../components/ui';
@@ -26,6 +27,11 @@ import LibraryPage from '../features/library/LibraryPage';
 import EntryFormPage from '../features/personal/EntryForm';
 import EntryPage from '../features/personal/EntryPage';
 import PersonalPage from '../features/personal/PersonalPage';
+import ActivityPage from '../features/admin/ActivityPage';
+import ContentPage from '../features/admin/ContentPage';
+import SystemPage from '../features/admin/SystemPage';
+import GoalsPage from '../features/goals/GoalsPage';
+import ReportsPage from '../features/reports/ReportsPage';
 import TradersPage from '../features/traders';
 
 // Navigation guards only. Real enforcement is row level security in the database.
@@ -55,9 +61,9 @@ function Protected() {
   return <Layout />;
 }
 
-function AdminOnly() {
+function AdminOnly({ page: Page }: { page: () => ReactNode }) {
   const { profile } = useAuth();
-  return profile?.role === 'admin' ? <TradersPage /> : <Navigate to="/" replace />;
+  return profile?.role === 'admin' ? <Page /> : <Navigate to="/" replace />;
 }
 
 export default function App() {
@@ -99,7 +105,12 @@ export default function App() {
         <Route path="personal/:id/edit" element={<EntryFormPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="settings" element={<SettingsPage />} />
-        <Route path="admin/traders" element={<AdminOnly />} />
+        <Route path="reports" element={<ReportsPage />} />
+        <Route path="goals" element={<GoalsPage />} />
+        <Route path="admin/traders" element={<AdminOnly page={TradersPage} />} />
+        <Route path="admin/content" element={<AdminOnly page={ContentPage} />} />
+        <Route path="admin/activity" element={<AdminOnly page={ActivityPage} />} />
+        <Route path="admin/system" element={<AdminOnly page={SystemPage} />} />
         <Route path="*" element={<p className="text-sm text-muted">Page not found. <Link to="/" className="text-accent">Go to dashboard</Link></p>} />
       </Route>
     </Routes>

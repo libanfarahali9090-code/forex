@@ -85,3 +85,17 @@ dialog {
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }
+
+/* Printing a report (or saving it as PDF) always uses the light palette. */
+@media print {
+  :root,
+  [data-theme] {
+    --bg: #ffffff;
+    --bg-2: #ffffff;
+    --card: #ffffff;
+    --text: #000000;
+    --muted: #444444;
+    --line: #cccccc;
+    --shadow: none;
+  }
+}
