@@ -110,7 +110,7 @@ export default function EventPage() {
 
   return (
     <>
-      <Link to="/news" className="mb-2 inline-block py-2 text-sm text-accent">Back to news</Link>
+      <Link to="/news" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to news</Link>
       <PageHeader title={event.title} action={editable && (
         <div className="flex gap-2">
           <Link to="edit" className={plainLink}>Edit</Link>
@@ -130,7 +130,7 @@ export default function EventPage() {
             ['Forecast (expectation)', event.forecast || '—'],
             ['Actual (published)', event.actual || '—'],
             ['Source', event.source_url
-              ? <a href={event.source_url} target="_blank" rel="noreferrer noopener" className="text-accent underline">{event.source || 'Open source'}</a>
+              ? <a href={event.source_url} target="_blank" rel="noreferrer noopener" className="tap text-accent underline">{event.source || 'Open source'}</a>
               : event.source || 'Not given'],
           ]} />
           <p className={`mt-4 text-sm ${trust.tone}`}>{trust.label}. <span className="text-muted">{trust.help}</span></p>

@@ -1,8 +1,9 @@
-import { ClipboardPaste, ImagePlus, X } from 'lucide-react';
+import { Camera, ClipboardPaste, ImagePlus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../components/ui';
-import { checkTrade, pipSize, rMultiple } from '../lib/stats';
+import { checkTrade, pipSize, rMultiple, todayIn } from '../lib/stats';
+import { canCapture, captureElement } from '../lib/capture';
 import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
@@ -12,7 +13,7 @@ import { checkImage, TIMEFRAMES, type Kind } from './journal/data';
 type Data = { project: Project; analysis: Analysis; recent: HistoryTrade[] };
 type Images = Partial<Record<Kind, File>>;
 
-/** One image: paste from the clipboard with a click, or choose a file. */
+/** One image: capture the chart with a click. Pasting and choosing a file still work. */
 function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (file?: File) => void }) {
   const toast = useToast();
   const [url, setUrl] = useState('');
@@ -22,6 +23,16 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [file]);
+
+  async function capture() {
+    const chart = document.querySelector('iframe[title="Global Charts View"]');
+    if (!chart) return;
+    try {
+      onPick(await captureElement(chart));
+    } catch {
+      toast('Capture was cancelled. Click again and choose this tab.');
+    }
+  }
 
   async function paste() {
     try {
@@ -35,7 +46,7 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
     }
   }
 
-  const tile = 'flex h-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line text-xs font-medium hover:border-accent';
+  const small = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line text-xs font-medium hover:border-accent';
   if (url) {
     return (
       <div className="relative">
@@ -50,11 +61,16 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
   return (
     <div className="grid grid-cols-2 gap-2" onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); onPick(e.dataTransfer.files[0]); }}>
-      <button type="button" onClick={paste} className={tile} aria-label={`Paste ${label}`}>
-        <ClipboardPaste className="size-5 text-accent" aria-hidden /> Paste image
+      {canCapture() && (
+        <Button className="col-span-2 !h-12" onClick={capture} aria-label={`Capture ${label}`}>
+          <Camera className="size-5" aria-hidden /> Capture chart
+        </Button>
+      )}
+      <button type="button" onClick={paste} className={small} aria-label={`Paste ${label}`}>
+        <ClipboardPaste className="size-4" aria-hidden /> Paste
       </button>
-      <label className={`${tile} cursor-pointer focus-within:border-accent`}>
-        <ImagePlus className="size-5 text-accent" aria-hidden /> Choose file
+      <label className={`${small} cursor-pointer focus-within:border-accent`}>
+        <ImagePlus className="size-4" aria-hidden /> Choose file
         <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
           onChange={(e) => onPick(e.target.files?.[0])} />
       </label>
@@ -65,9 +81,10 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
 const blank = { entry: '', stop: '', exit: '', target: '', setup: '', comments: '', rules: '' };
 
 function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => void }) {
-  const owner = useAuth().profile!.id;
+  const { id: owner, timezone } = useAuth().profile!;
+  const today = todayIn(timezone);
   const toast = useToast();
-  const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: project.start_date, session: '', timeframe: '15M' });
+  const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: today >= project.start_date && today <= project.end_date ? today : project.start_date, session: '', timeframe: '15M' });
   const [images, setImages] = useState<Images>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -91,6 +108,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
     if (problem) return;
     setImages((old) => ({ ...old, [kind]: file }));
     if (kind === 'before') void fill(file);
+    else if (file) void fillExit(file);
   }
 
   async function fill(file?: File) {
@@ -110,6 +128,17 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
     } catch {
       if (latest.current === file) setReading('Could not read the image. Type the prices instead.');
     }
+  }
+
+  async function fillExit(file: File) {
+    try {
+      const trade = await readChart(file, pipSize(project.instrument));
+      // Only for the same position, and never over a price already entered.
+      const exit = trade?.exit;
+      if (!trade || !exit) return;
+      setV((old) => old.exit || (old.entry && Math.abs(Number(old.entry) - trade.entry) > pipSize(project.instrument))
+        ? old : { ...old, exit: exit.toFixed(5) });
+    } catch { /* the price can be typed */ }
   }
 
   // Ctrl+V fills the entry image first, then the exit image.
@@ -204,7 +233,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       </div>
 
       <p className={step}>1. Entry</p>
-      <p className="text-xs text-muted">Draw the position box on the chart, capture it, then paste. The prices fill in.</p>
+      <p className="text-xs text-muted">Draw the position box on the chart, then click Capture chart. The prices fill in.</p>
       <Shot label="entry image" file={images.before} onPick={(f) => pick('before', f)} />
       {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}
       <div className="grid grid-cols-2 gap-2">
@@ -243,7 +272,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
       <Input label="Trade date on chart" type="date" required min={project.start_date} max={project.end_date} {...bind('date')} />
 
-      <div className="sticky bottom-0 grid gap-2 bg-card pt-1 pb-1">
+      <div className="sticky bottom-[calc(4.5rem+max(0.5rem,env(safe-area-inset-bottom)))] grid gap-2 bg-card pt-1 pb-1 md:bottom-0 lg:-bottom-3 lg:pb-3">
         <ErrorNote>{error}</ErrorNote>
         <Button type="submit" busy={busy}>Save trade</Button>
       </div>

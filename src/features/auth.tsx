@@ -1,7 +1,9 @@
 import type { Session } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Button, Card, ErrorNote, Input, Spinner } from '../components/ui';
+import { Eye, EyeOff } from 'lucide-react';
+import AuthShell from '../components/AuthShell';
+import { Button, ErrorNote, Input, Spinner } from '../components/ui';
 import { supabase, type Profile } from '../lib/supabase';
 
 type Auth = {
@@ -12,6 +14,8 @@ type Auth = {
   refresh: () => Promise<void>;
   signOut: () => Promise<void>;
 };
+
+export { AuthShell };
 
 const AuthContext = createContext<Auth | null>(null);
 
@@ -63,26 +67,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <main className="flex min-h-dvh items-center justify-center p-4">
-      <div className="w-full max-w-sm">
-        <p className="mb-6 text-center text-lg font-bold tracking-widest">
-          FOREX <span className="text-accent">COMMAND</span>
-        </p>
-        <Card>
-          <h1 className="mb-4 text-base font-semibold">{title}</h1>
-          {children}
-        </Card>
-      </div>
-    </main>
-  );
-}
-
 export function LoginPage() {
   const { session } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [visible, setVisible] = useState(false);
 
   if (session) return <Navigate to="/" replace />;
 
@@ -100,13 +89,19 @@ export function LoginPage() {
   }
 
   return (
-    <AuthShell title="Sign in">
+    <AuthShell title="Welcome back" subtitle="Sign in to your account.">
       <form onSubmit={submit} className="grid gap-4">
         <Input label="Email" name="email" type="email" autoComplete="email" required />
-        <Input label="Password" name="password" type="password" autoComplete="current-password" required />
+        <div className="relative">
+          <Input label="Password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" required />
+          <button type="button" onClick={() => setVisible(!visible)} aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible}
+            className="absolute right-0 bottom-0 flex size-11 items-center justify-center text-muted hover:text-text md:size-9">
+            {visible ? <EyeOff className="size-4.5" aria-hidden /> : <Eye className="size-4.5" aria-hidden />}
+          </button>
+        </div>
         <ErrorNote>{error}</ErrorNote>
         <Button type="submit" busy={busy}>Sign in</Button>
-        <Link to="/forgot-password" className="py-1 text-center text-sm text-accent">Forgot password?</Link>
+        <Link to="/forgot-password" className="py-1 text-center text-sm text-accent tap">Forgot password?</Link>
         <p className="text-center text-xs text-muted">Accounts are created by your administrator.</p>
       </form>
     </AuthShell>
@@ -142,7 +137,7 @@ export function ForgotPasswordPage() {
           <Button type="submit" busy={busy}>Send reset link</Button>
         </form>
       )}
-      <Link to="/login" className="mt-4 block py-1 text-center text-sm text-accent">Back to sign in</Link>
+      <Link to="/login" className="mt-4 block py-1 text-center text-sm text-accent tap">Back to sign in</Link>
     </AuthShell>
   );
 }
@@ -186,14 +181,14 @@ export function ResetPasswordPage() {
       {done ? (
         <>
           <p className="text-sm text-muted">Your password has been updated.</p>
-          <Link to="/" className="mt-4 block py-1 text-center text-sm text-accent">Continue</Link>
+          <Link to="/" className="mt-4 block py-1 text-center text-sm text-accent tap">Continue</Link>
         </>
       ) : session ? (
         <PasswordForm onDone={() => setDone(true)} />
       ) : (
         <>
           <p className="text-sm text-muted">This reset link is invalid or has expired.</p>
-          <Link to="/forgot-password" className="mt-4 block py-1 text-center text-sm text-accent">Request a new link</Link>
+          <Link to="/forgot-password" className="mt-4 block py-1 text-center text-sm text-accent tap">Request a new link</Link>
         </>
       )}
     </AuthShell>

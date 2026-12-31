@@ -4,7 +4,7 @@ import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { fetchGoals, GOAL_KINDS, isDone, percent, type Goal, type GoalKind } from './data';
 
-const link = 'py-1 text-sm';
+const link = 'tap py-1 text-sm';
 
 export default function GoalsPage() {
   const profile = useAuth().profile!;

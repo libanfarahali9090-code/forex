@@ -78,7 +78,7 @@ export default function ProjectPage() {
 
   return (
     <>
-      <Link to="/backtest" className="mb-2 inline-flex items-center gap-1 py-2 text-sm text-accent"><ArrowLeft className="size-4" aria-hidden />Back to laboratory</Link>
+      <Link to="/backtest" className="mb-2 inline-flex items-center gap-1 py-2 text-sm text-accent tap"><ArrowLeft className="size-4" aria-hidden />Back to laboratory</Link>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

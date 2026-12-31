@@ -82,7 +82,7 @@ export default function TradePage() {
 
   return (
     <>
-      <Link to="/journal" className="mb-2 inline-block py-2 text-sm text-accent">Back to journal</Link>
+      <Link to="/journal" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to journal</Link>
       <PageHeader title={`${trade.instrument} ${trade.direction}${trade.archived_at ? ' (archived)' : ''}`} action={
         <div className="flex flex-wrap gap-2">
           <Link to="edit" className="inline-flex h-11 items-center rounded-md border border-line px-4 text-sm font-medium md:h-9">Edit</Link>

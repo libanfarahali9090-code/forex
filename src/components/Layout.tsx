@@ -1,37 +1,40 @@
-import { Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, ChartLine, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Menu, Search, Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, ChartLine, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, Plus, Settings, User, Users } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
 import { useBrand } from '../lib/brand';
 import Sessions from './Sessions';
-import ThemeToggle from './ThemeToggle';
+import ThemeSwitch from './ThemeToggle';
+
+type Item = { to: string; label: string; icon: typeof Plus; tone?: string };
 
 // Later phases add their entries here once the pages work.
-const workspace = [
+const workspace: Item[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/journal', label: 'Journal', icon: NotebookPen },
   { to: '/backtest', label: 'Backtesting', icon: FlaskConical },
 ];
-const research = [
-  { to: '/chart', label: 'Chart', icon: ChartLine },
-  { to: '/news', label: 'News', icon: Newspaper },
-  { to: '/analysis', label: 'Analysis', icon: ChartCandlestick },
-  { to: '/library', label: 'Library', icon: BookOpen },
-];
-const personal = [
-  { to: '/personal', label: 'Personal journal', icon: BookHeart },
-  { to: '/reports', label: 'Reports', icon: ChartColumn },
-  { to: '/goals', label: 'Goals', icon: Target },
-];
-const account = [
-  { to: '/profile', label: 'Profile', icon: User },
+const chart: Item = { to: '/chart', label: 'Chart', icon: ChartLine };
+const account: Item[] = [
   { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/profile', label: 'Profile', icon: User },
 ];
-const admin = [
-  { to: '/admin/traders', label: 'Traders', icon: Users },
-  { to: '/admin/content', label: 'Content', icon: FolderCog },
-  { to: '/admin/activity', label: 'Activity', icon: Activity },
-  { to: '/admin/system', label: 'System', icon: SlidersHorizontal },
+// Grouped entries get a coloured round icon.
+const research: Item[] = [
+  { to: '/news', label: 'News', icon: Newspaper, tone: 'bg-success/15 text-success' },
+  { to: '/analysis', label: 'Analysis', icon: ChartCandlestick, tone: 'bg-info/15 text-info' },
+  { to: '/library', label: 'Library', icon: BookOpen, tone: 'bg-warn/15 text-warn' },
+];
+const personal: Item[] = [
+  { to: '/personal', label: 'Personal journal', icon: BookHeart, tone: 'bg-danger/15 text-danger' },
+  { to: '/reports', label: 'Reports', icon: ChartColumn, tone: 'bg-accent/15 text-accent' },
+  { to: '/goals', label: 'Goals', icon: Target, tone: 'bg-success/15 text-success' },
+];
+const admin: Item[] = [
+  { to: '/admin/traders', label: 'Traders', icon: Users, tone: 'bg-info/15 text-info' },
+  { to: '/admin/content', label: 'Content', icon: FolderCog, tone: 'bg-warn/15 text-warn' },
+  { to: '/admin/activity', label: 'Activity', icon: Activity, tone: 'bg-danger/15 text-danger' },
+  { to: '/admin/system', label: 'System', icon: SlidersHorizontal, tone: 'bg-accent/15 text-accent' },
 ];
 
 function readCollapsed() {
@@ -42,73 +45,175 @@ function readCollapsed() {
 type Rail = 'always' | 'tablet' | 'never';
 const label: Record<Rail, string> = { always: 'sr-only', tablet: 'sr-only lg:not-sr-only', never: '' };
 const centre: Record<Rail, string> = { always: 'justify-center', tablet: 'justify-center lg:justify-start', never: '' };
+// Things that only fit when the menu shows its labels.
+const full: Record<Rail, string> = { always: 'hidden', tablet: 'hidden lg:flex', never: 'flex' };
 
-const row = 'relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors';
-const idle = 'text-muted hover:bg-bg hover:text-text';
-const active = 'bg-accent/12 font-medium text-accent';
+const row = 'relative flex h-10 w-full shrink-0 items-center gap-3 rounded-xl px-3 text-sm transition-colors';
+const idle = 'text-text/80 hover:bg-bg hover:text-text';
+const active = 'bg-line/70 font-medium text-text';
+// The floating card shared by the sidebar and the phone menu.
+const panel = 'relative flex h-full min-h-0 flex-col rounded-2xl border border-line bg-card shadow-xl';
+// The round button that sits on the right edge of the card.
+const edge = 'absolute top-5 -right-3.5 z-10 size-7 items-center justify-center rounded-full bg-accent-btn text-on-accent shadow-md';
 
-function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rail; onNavigate?: () => void }) {
-  return items.map(({ to, label: text, icon: Icon }) => (
+type Tip = { text: string; top: number; left: number };
+
+function Items({ items, rail, onNavigate, onTip }: { items: Item[]; rail: Rail; onNavigate?: () => void; onTip: (text: string, el?: HTMLElement) => void }) {
+  return items.map(({ to, label: text, icon: Icon, tone }) => (
     <NavLink
-      key={to} to={to} end={to === '/'} onClick={onNavigate} title={text}
+      key={to} to={to} end={to === '/'} onClick={() => { onTip(''); onNavigate?.(); }}
+      onMouseEnter={(e) => onTip(text, e.currentTarget)} onMouseLeave={() => onTip('')}
+      onFocus={(e) => onTip(text, e.currentTarget)} onBlur={() => onTip('')}
       className={({ isActive }) => `${row} ${centre[rail]} ${isActive ? active : idle}`}
     >
       {({ isActive }) => (
         <>
-          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />
-          <span className={label[rail]}>{text}</span>
+          {isActive && <span aria-hidden className="absolute top-1/2 -left-3 h-7 w-1.5 -translate-y-1/2 rounded-r-full bg-danger" />}
+          {tone
+            ? <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-full ${tone}`}><Icon className="size-3.5" /></span>
+            : <span aria-hidden className="flex size-6 shrink-0 items-center justify-center"><Icon className="size-4.5" /></span>}
+          <span className={`min-w-0 flex-1 truncate ${label[rail]}`}>{text}</span>
+          {tone && <ChevronRight className={`size-4 shrink-0 text-muted ${full[rail]}`} aria-hidden />}
         </>
       )}
     </NavLink>
   ));
 }
 
-/** Account links, admin links and sign out. Shared by the sidebar and the phone menu. */
-function AccountBlock({ rail, onNavigate }: { rail: Rail; onNavigate?: () => void }) {
-  const { profile, signOut } = useAuth();
-  const name = profile?.full_name || profile?.email || '';
+function Section({ title, rail, children }: { title?: string; rail: Rail; children: ReactNode }) {
   return (
-    <div className="grid gap-1 border-t border-line pt-3">
-      {profile?.role === 'admin' && <Items items={admin} rail={rail} onNavigate={onNavigate} />}
-      <Items items={account} rail={rail} onNavigate={onNavigate} />
-      <div className={`mt-2 flex items-center gap-2 ${rail === 'never' ? '' : rail === 'always' ? 'flex-col' : 'flex-col lg:flex-row'}`}>
-        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-on-accent">
-          {name.charAt(0).toUpperCase()}
-        </span>
-        <span className={`min-w-0 flex-1 ${label[rail]}`}>
-          <span className="block truncate text-sm font-medium">{name}</span>
-          <span className="block text-xs text-muted capitalize">{profile?.role}</span>
-        </span>
-        <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out"
-          className={`flex size-11 shrink-0 items-center justify-center rounded-md ${idle}`}>
-          <LogOut className="size-4.5" aria-hidden />
-        </button>
-      </div>
-    </div>
+    <nav aria-label={title ?? 'Account'} className="grid gap-0.5">
+      {title ? <p aria-hidden className={`px-1 pb-1 text-xs text-muted ${rail === 'always' ? 'text-center' : rail === 'tablet' ? 'text-center lg:text-left' : ''}`}>{title}</p>
+        : <div className="mx-1 mb-2 border-t border-line" />}
+      {children}
+    </nav>
   );
 }
 
-/** Phone menu, opened from the bottom bar. A native dialog keeps focus inside and closes on Escape. */
-function MoreSheet({ onClose }: { onClose: () => void }) {
+/** The menu itself: brand, search, pages, theme and the signed-in user. */
+function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () => void; onSearch?: () => void }) {
+  const { profile, signOut } = useAuth();
+  const [query, setQuery] = useState('');
+  const [tip, setTip] = useState<Tip>();
+  const input = useRef<HTMLInputElement>(null);
+  const wantsFocus = useRef(false);
+  const name = profile?.full_name || profile?.email || '';
+  const { name: appName, logo } = useBrand();
+
+  useEffect(() => {
+    if (wantsFocus.current && input.current?.offsetParent) input.current.focus();
+    wantsFocus.current = false;
+    // A hidden search box must not leave the menu filtered.
+    if (!input.current?.offsetParent) setQuery('');
+    setTip(undefined);
+  }, [rail]);
+
+  const { pathname } = useLocation();
+  useEffect(() => { setQuery(''); setTip(undefined); }, [pathname]);
+
+  // Tooltips are only useful while the label is hidden.
+  function onTip(text: string, el?: HTMLElement) {
+    const iconOnly = rail === 'always' || (rail === 'tablet' && !window.matchMedia('(min-width: 1024px)').matches);
+    if (!el || !iconOnly) return setTip(undefined);
+    const box = el.getBoundingClientRect();
+    setTip({ text, top: box.top + box.height / 2, left: box.right + 16 });
+  }
+
+  const term = query.trim().toLowerCase();
+  const match = (items: Item[]) => items.filter((i) => i.label.toLowerCase().includes(term));
+  const groups = [
+    { title: 'Menu', items: match([...workspace, chart]) },
+    { title: undefined, items: match(account) },
+    { title: 'Research', items: match(research) },
+    { title: 'Personal', items: match(personal) },
+    { title: 'Admin', items: profile?.role === 'admin' ? match(admin) : [] },
+  ].filter((g) => g.items.length);
+
+  return (
+    <>
+      <div className={`flex h-17 shrink-0 items-center gap-3 px-4 ${centre[rail]}`}>
+        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent-btn text-on-accent">
+          {logo ? <img src={logo} alt="" className="size-6 object-contain" /> : <ChartCandlestick className="size-5" />}
+        </span>
+        <span className={`min-w-0 truncate text-sm font-bold tracking-wide ${label[rail]}`}>{appName}</span>
+      </div>
+
+      <div className="shrink-0 px-3 pb-3">
+        <label className={`relative block ${rail === 'never' ? '' : rail === 'always' ? 'hidden' : 'hidden lg:block'}`}>
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
+          <input ref={input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search menu..." aria-label="Search menu"
+            className="h-10 w-full rounded-xl border border-transparent bg-bg pr-3 pl-9 text-base placeholder:text-muted md:text-sm" />
+        </label>
+        {rail !== 'never' && (
+          <button type="button" aria-label="Search menu" onClick={() => { wantsFocus.current = true; onSearch?.(); }}
+            className={`mx-auto size-11 items-center justify-center rounded-xl bg-bg text-muted hover:text-text ${rail === 'always' ? 'flex' : 'flex lg:hidden'}`}>
+            <Search className="size-4.5" aria-hidden />
+          </button>
+        )}
+      </div>
+
+      <div onScroll={() => setTip(undefined)} className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3">
+        <Link to="/journal/new" onClick={onNavigate} aria-label="New trade"
+          onMouseEnter={(e) => onTip('New trade', e.currentTarget)} onMouseLeave={() => onTip('')}
+          className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent-btn text-sm font-medium text-on-accent hover:brightness-110">
+          <Plus className="size-4.5" aria-hidden />
+          <span className={label[rail]}>New trade</span>
+        </Link>
+        {groups.length === 0 && <p className="py-4 text-center text-sm text-muted">No pages found</p>}
+        {groups.map((g) => (
+          <Section key={g.title ?? 'account'} title={g.title} rail={rail}>
+            <Items items={g.items} rail={rail} onNavigate={onNavigate} onTip={onTip} />
+          </Section>
+        ))}
+        {!term && rail !== 'always' && <div className={`mt-auto shrink-0 ${rail === 'tablet' ? 'hidden lg:block' : ''}`}><Sessions /></div>}
+      </div>
+
+      <div className="grid shrink-0 gap-3 border-t border-line p-3">
+        {rail === 'tablet' ? (
+          <>
+            <ThemeSwitch compact className="flex lg:hidden" />
+            <ThemeSwitch compact={false} className="hidden lg:grid" />
+          </>
+        ) : <ThemeSwitch compact={rail === 'always'} />}
+        <div className={`flex items-center gap-2 ${rail === 'never' ? '' : rail === 'always' ? 'flex-col' : 'flex-col lg:flex-row'}`}>
+          <Link to="/profile" onClick={onNavigate} aria-label="Your profile" className="tap flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 font-semibold text-accent">
+            {name.charAt(0).toUpperCase()}
+          </Link>
+          <span className={`min-w-0 flex-1 ${label[rail]}`}>
+            <span className="block truncate text-sm font-medium">{name}</span>
+            <span className="block truncate text-xs text-muted">{profile?.email}</span>
+          </span>
+          <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-bg hover:text-text">
+            <LogOut className="size-4.5" aria-hidden />
+          </button>
+        </div>
+      </div>
+
+      {tip && (
+        <span role="tooltip" style={{ top: tip.top, left: tip.left }}
+          className="pointer-events-none fixed z-40 -translate-y-1/2 rounded-lg bg-text px-3 py-1.5 text-xs font-medium whitespace-nowrap text-bg shadow-lg">
+          {tip.text}
+        </span>
+      )}
+    </>
+  );
+}
+
+/** Phone menu on the left edge. A native dialog keeps focus inside and closes on Escape. */
+function PhoneMenu({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog
-      ref={ref} aria-label="More" onClose={onClose}
+      ref={ref} aria-label="Menu" onClose={onClose}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
-      className="mb-0 w-full max-w-none rounded-t-2xl border-t border-line bg-bg-2 p-0 md:hidden"
+      className="drawer m-0 h-dvh max-h-none w-[min(19rem,calc(100vw-2.5rem))] max-w-none overflow-visible bg-transparent py-3 pl-[max(0.75rem,env(safe-area-inset-left))] md:hidden"
     >
-      <div className="grid max-h-[85dvh] gap-3 overflow-y-auto p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">More</h2>
-          <button type="button" onClick={onClose} aria-label="Close menu" className={`flex size-11 items-center justify-center rounded-md ${idle}`}>
-            <X className="size-5" />
-          </button>
-        </div>
-        <nav aria-label="Research" className="grid gap-1"><Items items={research} rail="never" onNavigate={onClose} /></nav>
-        <nav aria-label="Personal" className="grid gap-1 border-t border-line pt-3"><Items items={personal} rail="never" onNavigate={onClose} /></nav>
-        <Sessions />
-        <AccountBlock rail="never" onNavigate={onClose} />
+      <div className={panel}>
+        <button type="button" onClick={onClose} aria-label="Close menu" className={`flex ${edge}`}>
+          <ChevronLeft className="size-4" aria-hidden />
+        </button>
+        <SideMenu rail="never" onNavigate={onClose} />
       </div>
     </dialog>
   );
@@ -128,7 +233,7 @@ function Brand() {
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
   const { pathname } = useLocation();
   const tab = 'flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem]';
-  const inMore = [...research, ...personal, ...account, ...admin].some((i) => pathname.startsWith(i.to));
+  const inMore = [chart, ...research, ...personal, ...account, ...admin].some((i) => pathname.startsWith(i.to));
   const link = ({ to, label: text, icon: Icon }: (typeof workspace)[number]) => (
     <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `${tab} ${isActive ? 'font-medium text-accent' : 'text-muted'}`}>
       <Icon className="size-5" aria-hidden />
@@ -136,7 +241,7 @@ function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
     </NavLink>
   );
   return (
-    <nav aria-label="Main" className="print:hidden fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-line bg-bg-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav aria-label="Main" className="print:hidden fixed inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 grid grid-cols-5 rounded-2xl border border-line bg-card shadow-xl md:hidden">
       {workspace.slice(0, 2).map(link)}
       <Link to="/journal/new" aria-label="New trade" className="flex items-center justify-center">
         <span className="flex size-12 items-center justify-center rounded-full bg-accent-btn text-on-accent">
@@ -155,13 +260,39 @@ function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [more, setMore] = useState(false);
+  // Tablets can open the full sidebar over the page.
+  const [expanded, setExpanded] = useState(false);
   const { profile } = useAuth();
   const { pathname } = useLocation();
   // Tablets always get the compact rail.
   // The chart page needs the width, so it gets the compact rail too.
   const wide = pathname === '/chart';
   const compact = collapsed || wide;
-  const rail: Rail = compact ? 'always' : 'tablet';
+  // Dashboards and record lists use more of a very wide screen; forms stay narrow.
+  const broad = ['/', '/journal', '/backtest', '/reports', '/admin/activity'].includes(pathname);
+  const rail: Rail = expanded ? 'never' : compact ? 'always' : 'tablet';
+
+  useEffect(() => { setExpanded(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setExpanded(false);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', close);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', close);
+    };
+  }, [expanded]);
+
+  // The search icon in the narrow menu opens the full menu first.
+  function openSearch() {
+    if (window.matchMedia('(min-width: 1024px)').matches && !wide) {
+      if (collapsed) toggle();
+    } else setExpanded(true);
+  }
 
   function toggle() {
     setCollapsed(!collapsed);
@@ -170,48 +301,40 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className={`print:hidden sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${compact ? 'w-18' : 'w-18 lg:w-64'}`}>
-        <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${compact ? '' : 'lg:justify-between lg:pl-4'}`}>
-          {!compact && <span className="hidden lg:inline"><Brand /></span>}
-          <span className={`text-sm font-bold text-accent ${compact ? '' : 'lg:hidden'}`} aria-hidden>FC</span>
-          <button type="button" onClick={toggle} className={`hidden size-9 items-center justify-center rounded-md ${wide ? '' : 'lg:flex'} ${idle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
-            {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+      {expanded && (
+        <>
+          <div className="hidden w-21 shrink-0 md:block lg:hidden" />
+          <div aria-hidden onClick={() => setExpanded(false)} className="fixed inset-0 z-20 hidden bg-black/60 md:block lg:hidden" />
+        </>
+      )}
+      <aside className={`print:hidden top-0 hidden h-dvh shrink-0 py-3 pl-3 md:block ${expanded ? 'fixed left-[env(safe-area-inset-left)] z-30 w-72' : `sticky z-10 ${compact ? 'w-21' : 'w-21 lg:w-72'}`}`}>
+        <div className={panel}>
+          <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
+            aria-label={expanded ? 'Close sidebar' : 'Open sidebar'} className={`tap flex lg:hidden ${edge}`}>
+            {expanded ? <ChevronLeft className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
           </button>
-        </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
-          <Link to="/journal/new" title="New trade" className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-md bg-accent-btn text-sm font-medium text-on-accent hover:brightness-110">
-            <Plus className="size-4.5" aria-hidden />
-            <span className={label[rail]}>New trade</span>
-          </Link>
-          <nav aria-label="Main" className="grid gap-1">
-            <Items items={workspace} rail={rail} />
-            <div className="my-2 border-t border-line" />
-            <Items items={research} rail={rail} />
-            <div className="my-2 border-t border-line" />
-            <Items items={personal} rail={rail} />
-          </nav>
-          <div className="mt-auto grid gap-3">
-            {!compact && <div className="hidden lg:block"><Sessions /></div>}
-            <AccountBlock rail={rail} />
-          </div>
+          <button type="button" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className={`hidden ${wide ? '' : 'lg:flex'} ${edge}`}>
+            {collapsed ? <ChevronRight className="size-4" aria-hidden /> : <ChevronLeft className="size-4" aria-hidden />}
+          </button>
+          <SideMenu rail={rail} onSearch={openSearch} />
         </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="print:hidden flex h-14 items-center justify-between gap-3 border-b border-line bg-bg-2 pl-4 pr-2 md:h-16 md:justify-end md:px-6">
-          <span className="md:hidden"><Brand /></span>
-          <div className="flex items-center gap-2">
-            <ThemeToggle />
-            <Link to="/profile" aria-label="Your profile" className="hidden size-9 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-on-accent md:flex">
-              {(profile?.full_name || profile?.email || '').charAt(0).toUpperCase()}
-            </Link>
-          </div>
+        <header className="print:hidden sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-bg-2 px-2 md:hidden">
+          <button type="button" onClick={() => setMore(true)} aria-label="Open menu" aria-haspopup="dialog" className="flex size-11 shrink-0 items-center justify-center rounded-lg">
+            <Menu className="size-5" aria-hidden />
+          </button>
+          <Brand />
+          <Link to="/profile" aria-label="Your profile" className="tap ml-auto flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 font-semibold text-accent">
+            {(profile?.full_name || profile?.email || '').charAt(0).toUpperCase()}
+          </Link>
         </header>
-        <main key={pathname} className={`mx-auto p-4 pb-24 ${wide ? 'md:p-3' : 'max-w-7xl md:p-6'}`}><Outlet /></main>
+        <main key={pathname} className={`mx-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${wide ? 'md:p-3' : `max-w-7xl md:p-6 ${broad ? 'min-[1920px]:max-w-[104rem]' : ''}`}`}><Outlet /></main>
       </div>
 
       <TabBar more={more} onMore={() => setMore(true)} />
-      {more && <MoreSheet onClose={() => setMore(false)} />}
+      {more && <PhoneMenu onClose={() => setMore(false)} />}
     </div>
   );
 }

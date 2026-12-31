@@ -6,6 +6,8 @@ import { periodRange, todayIn } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { Tabs } from '../records';
+import CalendarView from './CalendarView';
+import LiveNews from './LiveNews';
 import { CURRENCIES, evidence, type NewsEvent } from './data';
 
 const PAGE = 15;
@@ -43,6 +45,8 @@ export function EventList({ events }: { events: NewsEvent[] }) {
 export default function NewsPage() {
   const profile = useAuth().profile!;
   const { get, set, key } = useQuery();
+  // A plain visit shows today's calendar. Links that carry filters open the events list.
+  const section = get('tab') || (key === '' ? 'today' : 'events');
   const view = get('view') === 'calendar' ? 'calendar' : 'list';
   const today = todayIn(profile.timezone);
   const month = get('month') || today.slice(0, 7);
@@ -95,7 +99,10 @@ export default function NewsPage() {
   return (
     <>
       <PageHeader title="News & Economic Calendar" action={<Link to="/news/new" className={primaryLink}>Add event</Link>} />
-      <p className="-mt-3 mb-3 text-xs text-muted">Events are entered by hand. There is no live news feed.</p>
+      <div className="mb-3"><Tabs label="Section" value={section} options={[['today', 'Calendar'], ['live', 'Live news'], ['events', 'My events']]} onChange={(v) => set({ tab: v })} /></div>
+      {section === 'today' ? <CalendarView /> : section === 'live' ? <LiveNews /> : (
+      <>
+      <p className="mb-3 text-xs text-muted">Events in this list are entered by hand.</p>
       <div className="mb-3"><Tabs label="View" value={view} options={[['list', 'List'], ['calendar', 'Calendar']]} onChange={(v) => set({ view: v === 'list' ? '' : v, day: '' })} /></div>
       <Card className="mb-4">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -136,6 +143,8 @@ export default function NewsPage() {
             {view === 'list' && <Pager page={page} size={PAGE} total={data.total} onPage={(p) => set({ page: String(p) })} />}
           </Card>
         </div>
+      )}
+      </>
       )}
     </>
   );
