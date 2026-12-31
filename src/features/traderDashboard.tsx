@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { NotebookPen, Scale, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Card, Empty, ErrorNote, Input, Spinner } from '../components/ui';
+import Donut from '../components/Donut';
+import { Card, Empty, ErrorNote, Input, Spinner, StatTile } from '../components/ui';
 import { computeStats, cumulativeR, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
@@ -122,23 +124,12 @@ export default function TraderDashboard() {
   const stats = useMemo(() => computeStats(data?.rows ?? []), [data]);
   const points = useMemo(() => cumulativeR(data?.rows ?? []), [data]);
   const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
-  const tiles: [string, string][] = [
-    ['Total records', String(stats.total)],
-    ['Wins', String(stats.wins)],
-    ['Losses', String(stats.losses)],
-    ['Break-even', String(stats.breakeven)],
-    ['Win rate', show(stats.winRate, '%')],
-    ['Average R', show(stats.averageR, 'R')],
-    ['Profit factor', show(stats.profitFactor)],
-    ['Net R', `${stats.netR}R`],
-  ];
-
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Date range">
         {PERIODS.map(([value, label]) => (
           <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}
-            className={`h-11 rounded-md border px-3 text-sm font-medium md:h-9 ${period === value ? 'border-accent text-accent' : 'border-line text-muted'}`}>
+            className={`h-11 rounded-md border px-3 text-sm font-medium md:h-9 ${period === value ? 'border-transparent bg-accent-btn text-on-accent' : 'border-line bg-card text-muted'}`}>
             {label}
           </button>
         ))}
@@ -152,40 +143,63 @@ export default function TraderDashboard() {
       <ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote>
       {!data || (data.key !== key && !error) ? <Spinner /> : (
         <>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-            {tiles.map(([label, value]) => (
-              <Card key={label} className="panel-white">
-                <p className="text-xs text-muted">{label}</p>
-                <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
-              </Card>
-            ))}
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <StatTile label="Total records" value={stats.total} icon={NotebookPen} />
+            <StatTile label="Win rate" value={show(stats.winRate, '%')} icon={Target} tone="info" />
+            <StatTile label="Average R" value={show(stats.averageR, 'R')} icon={Scale} tone="warn" />
+            <StatTile label="Net R" value={`${stats.netR}R`} icon={stats.netR < 0 ? TrendingDown : TrendingUp} tone={stats.netR < 0 ? 'danger' : 'success'} />
           </div>
           <p className="text-xs text-muted">
             Demo journal records only. Archived records are left out. Win rate covers closed records.
-            {stats.open > 0 && ` ${stats.open} still open.`}
           </p>
-          <Card title="Performance trend (cumulative R)">
-            {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
-              : <Empty>No closed records with an R multiple in this period.</Empty>}
-          </Card>
+          <div className="grid gap-4 xl:grid-cols-3">
+            <Card title="Outcomes">
+              <Donut caption="records" slices={[
+                { label: 'Wins', value: stats.wins, color: 'var(--success)' },
+                { label: 'Losses', value: stats.losses, color: 'var(--danger)' },
+                { label: 'Break-even', value: stats.breakeven, color: 'var(--warn)' },
+                { label: 'Open', value: stats.open, color: 'var(--info)' },
+              ]} />
+              <p className="mt-4 flex justify-between border-t border-line pt-3 text-sm">
+                <span className="text-muted">Profit factor</span>
+                <span className="font-medium tabular-nums">{show(stats.profitFactor)}</span>
+              </p>
+            </Card>
+            <Card title="Performance trend (cumulative R)" className="xl:col-span-2">
+              {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
+                : <Empty>No closed records with an R multiple in this period.</Empty>}
+            </Card>
+          </div>
         </>
       )}
-      <BacktestProgress />
-      <RecentAnalysis />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <BacktestProgress />
+        <RecentAnalysis />
+      </div>
       <Card title="Recent activity">
         {!recent ? <Spinner /> : recent.length === 0 ? (
           <Empty>Nothing recorded yet. <Link to="/journal/new" className="text-accent">Add your first record</Link></Empty>
         ) : (
-          <ul className="divide-y divide-line">
-            {recent.map((t) => (
-              <li key={t.id}>
-                <Link to={`/journal/${t.id}`} className="flex justify-between gap-3 py-3 text-sm">
-                  <span>{t.instrument} <span className="text-muted uppercase">{t.direction}</span> <span className="text-muted">· {formatDate(t.trade_date)}</span></span>
-                  <ResultText trade={t} />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <table className="w-full text-sm">
+            <thead className="border-b border-line text-left text-xs text-muted">
+              <tr>
+                <th scope="col" className="py-2 font-medium">Instrument</th>
+                <th scope="col" className="py-2 font-medium">Direction</th>
+                <th scope="col" className="py-2 font-medium">Date</th>
+                <th scope="col" className="py-2 text-right font-medium">Result</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {recent.map((t) => (
+                <tr key={t.id}>
+                  <td><Link to={`/journal/${t.id}`} className="block py-3 font-medium hover:text-accent">{t.instrument}</Link></td>
+                  <td className={`uppercase ${t.direction === 'buy' ? 'text-success' : 'text-danger'}`}>{t.direction}</td>
+                  <td className="text-muted">{formatDate(t.trade_date)}</td>
+                  <td className="text-right"><ResultText trade={t} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         )}
       </Card>
     </div>

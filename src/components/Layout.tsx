@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
 import Sessions from './Sessions';
+import ThemeToggle from './ThemeToggle';
 
 // Later phases add their entries here once the pages work.
 const workspace = [
@@ -29,9 +30,9 @@ type Rail = 'always' | 'tablet' | 'never';
 const label: Record<Rail, string> = { always: 'sr-only', tablet: 'sr-only lg:not-sr-only', never: '' };
 const centre: Record<Rail, string> = { always: 'justify-center', tablet: 'justify-center lg:justify-start', never: '' };
 
-const row = 'relative flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm transition-colors';
-const idle = 'text-muted hover:bg-card hover:text-text';
-const active = 'bg-accent-btn font-medium text-on-accent';
+const row = 'relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors';
+const idle = 'text-muted hover:bg-bg hover:text-text';
+const active = 'bg-accent/12 font-medium text-accent';
 
 function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rail; onNavigate?: () => void }) {
   return items.map(({ to, label: text, icon: Icon }) => (
@@ -41,7 +42,7 @@ function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rai
     >
       {({ isActive }) => (
         <>
-          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-on-accent' : ''}`} aria-hidden />
+          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />
           <span className={label[rail]}>{text}</span>
         </>
       )}
@@ -100,7 +101,10 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
 }
 
 const Brand = () => (
-  <span className="text-sm font-bold tracking-widest">FOREX <span className="text-accent">COMMAND</span></span>
+  <span className="flex items-center gap-2 text-sm font-bold tracking-wide">
+    <ChartCandlestick className="size-5 text-accent" aria-hidden />
+    <span>FOREX <span className="text-accent">COMMAND</span></span>
+  </span>
 );
 
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
@@ -133,6 +137,7 @@ function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [more, setMore] = useState(false);
+  const { profile } = useAuth();
   const { pathname } = useLocation();
   // Tablets always get the compact rail.
   const rail: Rail = collapsed ? 'always' : 'tablet';
@@ -170,8 +175,16 @@ export default function Layout() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex h-14 items-center justify-center border-b border-line bg-bg-2 md:hidden"><Brand /></header>
-        <main key={pathname} className="mx-auto max-w-6xl p-4 pb-24 md:p-6"><Outlet /></main>
+        <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-bg-2 pl-4 pr-2 md:h-16 md:justify-end md:px-6">
+          <span className="md:hidden"><Brand /></span>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link to="/profile" aria-label="Your profile" className="hidden size-9 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-on-accent md:flex">
+              {(profile?.full_name || profile?.email || '').charAt(0).toUpperCase()}
+            </Link>
+          </div>
+        </header>
+        <main key={pathname} className="mx-auto max-w-7xl p-4 pb-24 md:p-6"><Outlet /></main>
       </div>
 
       <TabBar more={more} onMore={() => setMore(true)} />
