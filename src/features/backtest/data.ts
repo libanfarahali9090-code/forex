@@ -23,6 +23,7 @@ export type Project = {
   end_date: string;
   status: string;
   description: string | null;
+  prop_firm_id?: string | null;
 };
 
 export type HistoryTrade = {

@@ -32,6 +32,7 @@ import ContentPage from '../features/admin/ContentPage';
 import SystemPage from '../features/admin/SystemPage';
 import GoalsPage from '../features/goals/GoalsPage';
 import ReportsPage from '../features/reports/ReportsPage';
+import PropFirmsPage from '../features/backtest/PropFirmsPage';
 import TradersPage from '../features/traders';
 
 // Navigation guards only. Real enforcement is row level security in the database.
@@ -80,6 +81,7 @@ export default function App() {
         <Route path="journal/:id/edit" element={<TradeFormPage />} />
         <Route path="backtest" element={<LabPage />} />
         <Route path="backtest/new" element={<ProjectFormPage />} />
+        <Route path="backtest/propfirms" element={<PropFirmsPage />} />
         <Route path="backtest/:id" element={<ProjectPage />} />
         <Route path="backtest/:id/edit" element={<ProjectFormPage />} />
         <Route path="backtest/:id/trades/new" element={<HistoryTradeFormPage />} />
