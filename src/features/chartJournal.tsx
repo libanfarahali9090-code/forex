@@ -1,8 +1,9 @@
 import { ClipboardPaste, ImagePlus, X } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../components/ui';
 import { checkTrade, pipSize, rMultiple } from '../lib/stats';
+import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import { analyse, fetchRows, SESSIONS, setScreenshot, type Analysis, type HistoryTrade, type Project } from './backtest/data';
@@ -80,10 +81,35 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
   });
   const price = { type: 'number', step: '0.00001', min: '0.00001', max: '9999999', inputMode: 'decimal' as const, required: true };
 
+  // What happened when the prices were read from the entry image.
+  const [reading, setReading] = useState('');
+  const latest = useRef<File>(undefined);
+
   function pick(kind: Kind, file?: File) {
     const problem = file ? checkImage(file) : '';
     setError(problem);
-    if (!problem) setImages((old) => ({ ...old, [kind]: file }));
+    if (problem) return;
+    setImages((old) => ({ ...old, [kind]: file }));
+    if (kind === 'before') void fill(file);
+  }
+
+  async function fill(file?: File) {
+    latest.current = file;
+    if (!file) return setReading('');
+    setReading('Reading prices from the image…');
+    try {
+      const trade = await readChart(file, pipSize(project.instrument));
+      // A newer image was chosen while this one was being read.
+      if (latest.current !== file) return;
+      if (!trade) return setReading('Could not read the prices. Include both price labels of the position box, or type them.');
+      setV((old) => ({
+        ...old, direction: trade.direction, entry: trade.entry.toFixed(5), stop: trade.stop.toFixed(5),
+        target: trade.target.toFixed(5), date: trade.date || old.date,
+      }));
+      setReading(`Filled ${trade.direction}, entry, stop loss and take profit. Please check them.`);
+    } catch {
+      if (latest.current === file) setReading('Could not read the image. Type the prices instead.');
+    }
   }
 
   // Ctrl+V fills the entry image first, then the exit image.
@@ -157,6 +183,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
     }
     setPending(undefined);
     setImages({});
+    setReading('');
     // Keep the date, session and timeframe for the next trade.
     setV((old) => ({ ...old, ...blank }));
     setBusy(false);
@@ -177,13 +204,19 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       </div>
 
       <p className={step}>1. Entry</p>
+      <p className="text-xs text-muted">Draw the position box on the chart, capture it, then paste. The prices fill in.</p>
+      <Shot label="entry image" file={images.before} onPick={(f) => pick('before', f)} />
+      {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}
       <div className="grid grid-cols-2 gap-2">
         <Input label="Entry price" {...price} {...bind('entry')} />
         <Input label="Stop loss" {...price} {...bind('stop')} />
       </div>
-      <Shot label="entry image" file={images.before} onPick={(f) => pick('before', f)} />
 
       <p className={step}>2. Exit</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" disabled={!v.target} onClick={() => setV((old) => ({ ...old, exit: old.target }))}>Hit take profit</Button>
+        <Button variant="secondary" disabled={!v.stop} onClick={() => setV((old) => ({ ...old, exit: old.stop }))}>Hit stop loss</Button>
+      </div>
       <Input label="Exit price" {...price} {...bind('exit')} />
       <Shot label="exit image" file={images.after} onPick={(f) => pick('after', f)} />
 
