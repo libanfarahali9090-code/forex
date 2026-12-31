@@ -19,13 +19,20 @@ function saved() {
   try { return IMPACTS.find((i) => i === localStorage.getItem('calendar-impact')) ?? 'all'; } catch { return 'all'; }
 }
 
+function savedCurrencies(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem('calendar-currencies') ?? '[]');
+    return Array.isArray(value) ? value.filter((c) => typeof c === 'string') : [];
+  } catch { return []; }
+}
+
 export default function CalendarView() {
   const { timezone } = useAuth().profile!;
   const [events, setEvents] = useState<Release[]>();
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [impact, setImpact] = useState(saved);
-  const [currency, setCurrency] = useState('');
+  const [picked, setPicked] = useState(savedCurrencies);
   const [now, setNow] = useState(Date.now);
 
   const load = useCallback(async () => {
@@ -52,9 +59,15 @@ export default function CalendarView() {
   const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: timezone });
   const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone });
   const shown = (events ?? []).filter((e) => (impact === 'all' || e.impact === impact)
-    && (!currency || countryInfo(e.country).currency === currency));
+    && (!picked.length || picked.includes(countryInfo(e.country).currency)));
   const next = shown.find((e) => Date.parse(e.time) > now);
-  const currencies = [...new Set((events ?? []).map((e) => countryInfo(e.country).currency).filter(Boolean))].sort();
+  // A chosen currency stays listed even on a day without its events, so it can be switched off.
+  const currencies = [...new Set([...(events ?? []).map((e) => countryInfo(e.country).currency).filter(Boolean), ...picked])].sort();
+  const pick = (list: string[]) => {
+    setPicked(list);
+    try { localStorage.setItem('calendar-currencies', JSON.stringify(list)); } catch { /* preference only */ }
+  };
+  const chip = (on: boolean) => `h-11 min-w-14 rounded-lg border px-3 text-sm font-medium md:h-9 ${on ? 'border-transparent bg-accent-btn text-on-accent' : 'border-line bg-card text-muted hover:text-text'}`;
   const control = 'h-11 rounded-lg border border-line bg-card px-3 text-sm font-medium md:h-9';
 
   return (
@@ -68,15 +81,20 @@ export default function CalendarView() {
           </button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className={`${control} min-w-0 flex-1 text-base sm:flex-none md:text-sm`}>
-          <option value="">All currencies</option>
-          {currencies.map((c) => <option key={c}>{c}</option>)}
-        </select>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Currencies">
+        <button type="button" aria-pressed={!picked.length} onClick={() => pick([])} className={chip(!picked.length)}>All</button>
+        {currencies.map((c) => (
+          <button key={c} type="button" aria-pressed={picked.includes(c)} className={chip(picked.includes(c))}
+            onClick={() => pick(picked.includes(c) ? picked.filter((p) => p !== c) : [...picked, c])}>
+            {c}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-2">
         <button type="button" onClick={load} disabled={loading} aria-label="Refresh calendar" className={control}>
           <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} aria-hidden />
         </button>
-        <a href={FULL} target="_blank" rel="noopener noreferrer" className={`${control} inline-flex items-center gap-2 sm:ml-auto`}>
+        <a href={FULL} target="_blank" rel="noopener noreferrer" className={`${control} ml-auto inline-flex items-center gap-2`}>
           Other days <ExternalLink className="size-4" aria-hidden />
         </a>
       </div>
