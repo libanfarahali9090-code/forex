@@ -136,6 +136,10 @@ html:has(dialog.drawer[open]) {
   overflow: hidden;
 }
 
+body[data-full-chart] [aria-label='Download the app'] {
+  display: none;
+}
+
 dialog::backdrop {
   background: rgb(0 0 0 / 0.6);
 }

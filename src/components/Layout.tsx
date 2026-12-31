@@ -265,9 +265,7 @@ export default function Layout() {
   const { profile } = useAuth();
   const { pathname } = useLocation();
   // Tablets always get the compact rail.
-  // The chart page needs the width, so it gets the compact rail too.
-  const wide = pathname === '/chart';
-  const compact = collapsed || wide;
+  const compact = collapsed;
   // Dashboards and record lists use more of a very wide screen; forms stay narrow.
   const broad = ['/', '/journal', '/backtest', '/reports', '/admin/activity'].includes(pathname);
   const rail: Rail = expanded ? 'never' : compact ? 'always' : 'tablet';
@@ -289,7 +287,7 @@ export default function Layout() {
 
   // The search icon in the narrow menu opens the full menu first.
   function openSearch() {
-    if (window.matchMedia('(min-width: 1024px)').matches && !wide) {
+    if (window.matchMedia('(min-width: 1024px)').matches) {
       if (collapsed) toggle();
     } else setExpanded(true);
   }
@@ -298,6 +296,9 @@ export default function Layout() {
     setCollapsed(!collapsed);
     try { localStorage.setItem('sidebar', collapsed ? 'open' : 'collapsed'); } catch { /* preference only */ }
   }
+
+  // The chart takes the whole screen; its own bar has the way back.
+  if (pathname === '/chart') return <main><Outlet /></main>;
 
   return (
     <div className="flex min-h-dvh">
@@ -313,7 +314,7 @@ export default function Layout() {
             aria-label={expanded ? 'Close sidebar' : 'Open sidebar'} className={`tap flex lg:hidden ${edge}`}>
             {expanded ? <ChevronLeft className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
           </button>
-          <button type="button" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className={`hidden ${wide ? '' : 'lg:flex'} ${edge}`}>
+          <button type="button" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className={`hidden lg:flex ${edge}`}>
             {collapsed ? <ChevronRight className="size-4" aria-hidden /> : <ChevronLeft className="size-4" aria-hidden />}
           </button>
           <SideMenu rail={rail} onSearch={openSearch} />
@@ -330,7 +331,7 @@ export default function Layout() {
             {(profile?.full_name || profile?.email || '').charAt(0).toUpperCase()}
           </Link>
         </header>
-        <main key={pathname} className={`mx-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${wide ? 'md:p-3' : `max-w-7xl md:p-6 ${broad ? 'min-[1920px]:max-w-[104rem]' : ''}`}`}><Outlet /></main>
+        <main key={pathname} className={`mx-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] max-w-7xl md:p-6 ${broad ? 'min-[1920px]:max-w-[104rem]' : ''}`}><Outlet /></main>
       </div>
 
       <TabBar more={more} onMore={() => setMore(true)} />

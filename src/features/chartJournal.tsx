@@ -27,10 +27,15 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
   async function capture() {
     const chart = document.querySelector('iframe[title="Global Charts View"]');
     if (!chart) return;
+    // The panel lies over the chart, so it is hidden while the picture is taken.
+    const overlays = [...document.querySelectorAll<HTMLElement>('[data-hide-on-capture]')];
+    overlays.forEach((el) => { el.style.visibility = 'hidden'; });
     try {
       onPick(await captureElement(chart));
     } catch {
       toast('Capture was cancelled. Click again and choose this tab.');
+    } finally {
+      overlays.forEach((el) => { el.style.visibility = ''; });
     }
   }
 
@@ -102,6 +107,19 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
   const [reading, setReading] = useState('');
   const latest = useRef<File>(undefined);
 
+  // A result chosen with a button or read from the exit image saves the trade by itself. Typing does not.
+  const form = useRef<HTMLFormElement>(null);
+  const [autoSave, setAutoSave] = useState<{ exit: string }>();
+  useEffect(() => {
+    if (autoSave && !busy && v.entry && v.stop && v.exit === autoSave.exit) form.current?.requestSubmit();
+    // Runs once for each request, not again when the fields change.
+  }, [autoSave]);
+
+  function close(exit: string) {
+    setV((old) => ({ ...old, exit }));
+    setAutoSave({ exit });
+  }
+
   function pick(kind: Kind, file?: File) {
     const problem = file ? checkImage(file) : '';
     setError(problem);
@@ -138,6 +156,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       if (!trade || !exit) return;
       setV((old) => old.exit || (old.entry && Math.abs(Number(old.entry) - trade.entry) > pipSize(project.instrument))
         ? old : { ...old, exit: exit.toFixed(5) });
+      setAutoSave({ exit: exit.toFixed(5) });
     } catch { /* the price can be typed */ }
   }
 
@@ -222,7 +241,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
   const step = 'text-xs font-semibold tracking-wide text-muted uppercase';
   return (
-    <form onSubmit={submit} className="grid gap-3">
+    <form ref={form} onSubmit={submit} className="grid gap-3">
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Direction">
         {(['buy', 'sell'] as const).map((d) => (
           <button key={d} type="button" aria-pressed={v.direction === d} onClick={() => setV((old) => ({ ...old, direction: d }))}
@@ -243,9 +262,10 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
       <p className={step}>2. Exit</p>
       <div className="grid grid-cols-2 gap-2">
-        <Button variant="secondary" disabled={!v.target} onClick={() => setV((old) => ({ ...old, exit: old.target }))}>Hit take profit</Button>
-        <Button variant="secondary" disabled={!v.stop} onClick={() => setV((old) => ({ ...old, exit: old.stop }))}>Hit stop loss</Button>
+        <Button variant="secondary" disabled={!v.target} onClick={() => close(v.target)}>Hit take profit</Button>
+        <Button variant="secondary" disabled={!v.stop} onClick={() => close(v.stop)}>Hit stop loss</Button>
       </div>
+      <p className="text-xs text-muted">The trade saves by itself when you tap a button above or capture the exit.</p>
       <Input label="Exit price" {...price} {...bind('exit')} />
       <Shot label="exit image" file={images.after} onPick={(f) => pick('after', f)} />
 
@@ -272,7 +292,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
       <Input label="Trade date on chart" type="date" required min={project.start_date} max={project.end_date} {...bind('date')} />
 
-      <div className="sticky bottom-[calc(4.5rem+max(0.5rem,env(safe-area-inset-bottom)))] grid gap-2 bg-card pt-1 pb-1 md:bottom-0 lg:-bottom-3 lg:pb-3">
+      <div className="sticky -bottom-3 grid gap-2 bg-card pt-1 pb-3">
         <ErrorNote>{error}</ErrorNote>
         <Button type="submit" busy={busy}>Save trade</Button>
       </div>
