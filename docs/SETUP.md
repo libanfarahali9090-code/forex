@@ -19,7 +19,9 @@ npx supabase link --project-ref YOUR_PROJECT_REF
 npx supabase db push
 ```
 
-Without the CLI, run the three files in `supabase/migrations/` in order in the SQL editor. Run them once, on a fresh project.
+Without the CLI, run the files in `supabase/migrations/` in name order in the SQL editor. Run each file once.
+
+**Upgrading an existing project:** run only the files you have not run yet. Phase 4 added `20261230000004_research.sql`.
 
 ## 3. Server function
 

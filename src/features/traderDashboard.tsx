@@ -43,6 +43,37 @@ function BacktestProgress() {
   );
 }
 
+function RecentAnalysis() {
+  const owner = useAuth().profile!.id;
+  const [rows, setRows] = useState<{ id: string; instrument: string; period: string; analysis_date: string }[]>();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    void supabase.from('market_analyses').select('id, instrument, period, analysis_date').eq('owner_id', owner)
+      .order('analysis_date', { ascending: false }).limit(3)
+      .then(({ data, error }) => { setFailed(Boolean(error)); setRows(data ?? []); });
+  }, [owner]);
+
+  return (
+    <Card title="Recent market analysis">
+      {failed ? <ErrorNote>Could not load your analyses.</ErrorNote> : !rows ? <Spinner /> : rows.length === 0 ? (
+        <Empty>No analyses yet. <Link to="/analysis/new" className="text-accent">Write one</Link></Empty>
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((a) => (
+            <li key={a.id}>
+              <Link to={`/analysis/${a.id}`} className="flex justify-between gap-3 py-3 text-sm">
+                <span>{a.instrument} <span className="text-muted capitalize">{a.period}</span></span>
+                <span className="text-muted">{formatDate(a.analysis_date)}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 export default function TraderDashboard() {
   const profile = useAuth().profile!;
   const today = todayIn(profile.timezone);
@@ -140,6 +171,7 @@ export default function TraderDashboard() {
         </>
       )}
       <BacktestProgress />
+      <RecentAnalysis />
       <Card title="Recent activity">
         {!recent ? <Spinner /> : recent.length === 0 ? (
           <Empty>Nothing recorded yet. <Link to="/journal/new" className="text-accent">Add your first record</Link></Empty>

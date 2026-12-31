@@ -11,7 +11,7 @@ Stack: React, Vite, TypeScript, Tailwind CSS, Supabase (PostgreSQL, Auth, Storag
 | 1 | Foundation, authentication, roles, database, security rules, design system, trader management | Done |
 | 2 | Trader dashboard and trading journal | Done |
 | 3 | Backtesting laboratory | Done |
-| 4 | News and market analysis | Not started |
+| 4 | News and market analysis | Done |
 | 5 | Trading library and personal journal | Not started |
 | 6 | Admin management and reporting | Not started |
 | 7 | Testing, security audit and deployment | Not started |
@@ -34,7 +34,7 @@ npm run dev
 ```
 src/app          routes and guards
 src/components   design system and navigation
-src/features     auth, dashboard, journal, backtest, account, trader management
+src/features     auth, dashboard, journal, backtest, news, analysis, account, trader management
 src/lib          Supabase client and shared types
 supabase/        migrations, create-trader function, security tests
 ```

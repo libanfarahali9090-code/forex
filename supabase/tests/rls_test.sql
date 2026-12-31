@@ -108,10 +108,36 @@ select t.denied($$insert into public.goals (kind, title) values ('study','x')$$,
 select t.denied($$update public.profiles set full_name = 'x'$$, 'suspended trader cannot edit profile');
 select t.check((select status = 'suspended' from public.profiles), 'suspended trader can read own status');
 
+-- Phase 4: templates and shared analyses
+reset role;
+update public.profiles set status = 'active' where id = :'bea';
+set role authenticated;
+set request.jwt.claim.sub = :'bea';
+insert into public.analysis_templates (name) values ('mine');
+insert into public.market_analyses (analysis_date, instrument, visibility, screenshot_path)
+  values ('2026-12-02', 'EURUSD', 'shared', :'bea' || '/shared.png');
+insert into storage.objects (bucket_id, name) values ('screenshots', :'bea' || '/shared.png');
+set request.jwt.claim.sub = :'cal';
+select t.check((select count(*) = 0 from public.analysis_templates), 'other trader: templates hidden');
+select t.check((select count(*) = 1 from public.market_analyses), 'shared analysis is visible');
+select t.check((select count(*) = 1 from storage.objects where bucket_id = 'screenshots'), 'only the shared screenshot is visible');
+select t.check((select full_name from public.shared_authors()) = 'Bea', 'author name of shared analysis is available');
+select t.denied($$update public.market_analyses set observations = 'x'$$, 'shared analysis is read only for others');
+select t.denied($$delete from storage.objects$$, 'shared screenshot cannot be deleted by others');
+set request.jwt.claim.sub = :'admin';
+select t.check((select count(*) = 0 from public.analysis_templates), 'admin cannot read templates');
+set request.jwt.claim.sub = :'bea';
+update public.market_analyses set visibility = 'private';
+set request.jwt.claim.sub = :'cal';
+select t.check((select count(*) = 0 from storage.objects), 'making it private hides the screenshot again');
+select t.check((select count(*) = 0 from public.shared_authors()), 'and the author name');
+
 reset role;
 set role anon;
 set request.jwt.claim.sub = '';
 select t.denied($$select * from public.profiles$$, 'anonymous cannot read profiles');
 select t.denied($$select * from public.trades$$, 'anonymous cannot read trades');
 select t.denied($$select public.is_admin()$$, 'anonymous cannot call helpers');
+select t.denied($$select * from public.shared_authors()$$, 'anonymous cannot list authors');
+select t.denied($$select * from public.analysis_templates$$, 'anonymous cannot read templates');
 reset role;

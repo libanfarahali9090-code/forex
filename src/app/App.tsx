@@ -1,6 +1,13 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { Button, ErrorNote, Spinner } from '../components/ui';
+import AnalysisFormPage from '../features/analysis/AnalysisForm';
+import AnalysisPage from '../features/analysis/AnalysisPage';
+import AnalysisView from '../features/analysis/AnalysisView';
+import TemplatesPage from '../features/analysis/TemplatesPage';
+import EventFormPage from '../features/news/EventForm';
+import EventPage from '../features/news/EventPage';
+import NewsPage from '../features/news/NewsPage';
 import HistoryTradeFormPage from '../features/backtest/HistoryTradeForm';
 import HistoryTradePage from '../features/backtest/HistoryTradePage';
 import LabPage from '../features/backtest/LabPage';
@@ -65,6 +72,15 @@ export default function App() {
         <Route path="backtest/:id/trades/new" element={<HistoryTradeFormPage />} />
         <Route path="backtest/:id/trades/:tradeId" element={<HistoryTradePage />} />
         <Route path="backtest/:id/trades/:tradeId/edit" element={<HistoryTradeFormPage />} />
+        <Route path="news" element={<NewsPage />} />
+        <Route path="news/new" element={<EventFormPage />} />
+        <Route path="news/:id" element={<EventPage />} />
+        <Route path="news/:id/edit" element={<EventFormPage />} />
+        <Route path="analysis" element={<AnalysisPage />} />
+        <Route path="analysis/new" element={<AnalysisFormPage />} />
+        <Route path="analysis/templates" element={<TemplatesPage />} />
+        <Route path="analysis/:id" element={<AnalysisView />} />
+        <Route path="analysis/:id/edit" element={<AnalysisFormPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="admin/traders" element={<AdminOnly />} />

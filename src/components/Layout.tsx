@@ -1,4 +1,4 @@
-import { FlaskConical, LayoutDashboard, LogOut, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Settings, User, Users, X } from 'lucide-react';
+import { ChartCandlestick, FlaskConical, Newspaper, LayoutDashboard, LogOut, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Settings, User, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
@@ -9,6 +9,10 @@ const groups = [
     { to: '/', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/journal', label: 'Trading Journal', icon: NotebookPen },
     { to: '/backtest', label: 'Backtesting Laboratory', icon: FlaskConical },
+  ] },
+  { title: 'Research', items: [
+    { to: '/news', label: 'News & Economic Calendar', icon: Newspaper },
+    { to: '/analysis', label: 'Market Analysis', icon: ChartCandlestick },
   ] },
   {
     title: 'Account',
