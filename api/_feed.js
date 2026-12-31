@@ -2,17 +2,17 @@
 const SITE = 'https://www.myfxbook.com';
 const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 
-const decode = (text) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, code) => {
+export const decode = (text) => text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (all, code) => {
   if (code[0] !== '#') return NAMED[code.toLowerCase()] ?? all;
   const number = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : Number(code.slice(1));
   return number <= 0x10ffff ? String.fromCodePoint(number) : all;
 });
 
-const tag = (item, name) => (item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'i'))?.[1] ?? '')
+export const tag = (item, name) => (item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`, 'i'))?.[1] ?? '')
   .replace(/^\s*<!\[CDATA\[|\]\]>\s*$/g, '').trim();
 
 /** Plain text only, so nothing from the feed is ever treated as markup. */
-const plain = (html) => decode(decode(html).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+export const plain = (html) => decode(decode(html).replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
 
 function address(value) {
   try {

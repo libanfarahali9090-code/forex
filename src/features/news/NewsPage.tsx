@@ -6,6 +6,7 @@ import { periodRange, todayIn } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { Tabs } from '../records';
+import CalendarView from './CalendarView';
 import LiveNews from './LiveNews';
 import { CURRENCIES, evidence, type NewsEvent } from './data';
 
@@ -44,8 +45,8 @@ export function EventList({ events }: { events: NewsEvent[] }) {
 export default function NewsPage() {
   const profile = useAuth().profile!;
   const { get, set, key } = useQuery();
-  // A plain visit shows the live feed. Links that carry filters open the events list.
-  const live = key === '' || get('tab') === 'live';
+  // A plain visit shows today's calendar. Links that carry filters open the events list.
+  const section = get('tab') || (key === '' ? 'today' : 'events');
   const view = get('view') === 'calendar' ? 'calendar' : 'list';
   const today = todayIn(profile.timezone);
   const month = get('month') || today.slice(0, 7);
@@ -98,8 +99,8 @@ export default function NewsPage() {
   return (
     <>
       <PageHeader title="News & Economic Calendar" action={<Link to="/news/new" className={primaryLink}>Add event</Link>} />
-      <div className="mb-3"><Tabs label="Section" value={live ? 'live' : 'events'} options={[['live', 'Live news'], ['events', 'My events']]} onChange={(v) => set({ tab: v })} /></div>
-      {live ? <LiveNews /> : (
+      <div className="mb-3"><Tabs label="Section" value={section} options={[['today', 'Calendar'], ['live', 'Live news'], ['events', 'My events']]} onChange={(v) => set({ tab: v })} /></div>
+      {section === 'today' ? <CalendarView /> : section === 'live' ? <LiveNews /> : (
       <>
       <p className="mb-3 text-xs text-muted">Events in this list are entered by hand.</p>
       <div className="mb-3"><Tabs label="View" value={view} options={[['list', 'List'], ['calendar', 'Calendar']]} onChange={(v) => set({ view: v === 'list' ? '' : v, day: '' })} /></div>
