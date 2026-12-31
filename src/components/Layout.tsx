@@ -152,7 +152,7 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
         )}
       </div>
 
-      <div onScroll={() => setTip(undefined)} className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-3 pb-3">
+      <div onScroll={() => setTip(undefined)} className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3">
         <Link to="/journal/new" onClick={onNavigate} aria-label="New trade"
           onMouseEnter={(e) => onTip('New trade', e.currentTarget)} onMouseLeave={() => onTip('')}
           className="flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-accent-btn text-sm font-medium text-on-accent hover:brightness-110">
@@ -199,7 +199,7 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
   );
 }
 
-/** Phone menu that slides in from the left. A native dialog keeps focus inside and closes on Escape. */
+/** Phone menu on the left edge. A native dialog keeps focus inside and closes on Escape. */
 function PhoneMenu({ onClose }: { onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal(); }, []);
@@ -321,7 +321,7 @@ export default function Layout() {
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="print:hidden flex h-14 items-center gap-2 border-b border-line bg-bg-2 px-2 md:hidden">
+        <header className="print:hidden sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-line bg-bg-2 px-2 md:hidden">
           <button type="button" onClick={() => setMore(true)} aria-label="Open menu" aria-haspopup="dialog" className="flex size-11 shrink-0 items-center justify-center rounded-lg">
             <Menu className="size-5" aria-hidden />
           </button>
