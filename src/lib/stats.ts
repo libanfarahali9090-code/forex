@@ -154,3 +154,21 @@ export function groupRows<T>(rows: T[], key: (row: T) => string): [string, T[]][
   }
   return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
 }
+
+/** Price movement of one pip. Gold uses 0.10, yen pairs 0.01. */
+export function pipSize(instrument: string): number {
+  if (instrument.startsWith('XAU')) return 0.1;
+  return instrument.endsWith('JPY') ? 0.01 : 0.0001;
+}
+
+/** Standard lots that lose `risk` US dollars at the stop. Null when it needs another exchange rate. */
+export function lotSize(instrument: string, entry: number, stop: number, risk: number): number | null {
+  const pair = instrument.replace('/', '');
+  const distance = Math.abs(entry - stop);
+  if (!(distance > 0) || !(risk > 0) || !/^[A-Z]{6}$/.test(pair)) return null;
+  const units = pair.startsWith('XAU') ? 100 : pair.startsWith('XAG') ? 5000 : 100_000;
+  // Loss per lot in the quote currency, converted to dollars.
+  const loss = distance * units;
+  const dollars = pair.endsWith('USD') ? loss : pair.startsWith('USD') ? loss / stop : null;
+  return dollars === null ? null : Math.floor((risk / dollars) * 100 + 1e-6) / 100;
+}
