@@ -1,4 +1,3 @@
-import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MonthCalendar, Pager, primaryLink, searchTerm, useQuery } from '../../components/research';
@@ -7,35 +6,10 @@ import { periodRange, todayIn } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { Tabs } from '../records';
+import LiveNews from './LiveNews';
 import { CURRENCIES, evidence, type NewsEvent } from './data';
 
 const PAGE = 15;
-
-// Myfxbook's published news widget. This app cannot read anything from it.
-const NEWS_WIDGET = 'https://widget.mfbcdn.net/widget/news.html';
-const SOURCES = [
-  ['Forex Factory calendar', 'https://www.forexfactory.com/calendar'],
-  ['Myfxbook calendar', 'https://www.myfxbook.com/forex-economic-calendar'],
-];
-
-function LiveNews() {
-  return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap gap-2">
-        {SOURCES.map(([name, url]) => (
-          <a key={url} href={url} target="_blank" rel="noopener noreferrer"
-            className="inline-flex h-11 items-center gap-2 rounded-md border border-line bg-card px-3 text-sm font-medium hover:border-accent md:h-9">
-            {name} <ExternalLink className="size-4" aria-hidden />
-          </a>
-        ))}
-      </div>
-      <iframe src={NEWS_WIDGET} title="Live forex news from Myfxbook" loading="lazy"
-        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-        className="h-[70dvh] min-h-96 w-full rounded-xl border border-line bg-white shadow-card" />
-      <p className="text-xs text-muted">Live news by Myfxbook.com, for information only. If it stays blank, use the buttons above.</p>
-    </div>
-  );
-}
 
 export function EventList({ events }: { events: NewsEvent[] }) {
   return (
