@@ -53,7 +53,7 @@ export default function AnalysisView() {
 
   return (
     <>
-      <Link to={`/analysis?instrument=${analysis.instrument}`} className="mb-2 inline-block py-2 text-sm text-accent">Back to {analysis.instrument}</Link>
+      <Link to={`/analysis?instrument=${analysis.instrument}`} className="mb-2 inline-block py-2 text-sm text-accent tap">Back to {analysis.instrument}</Link>
       <PageHeader title={`${analysis.instrument} ${analysis.period} analysis`} action={mine && (
         <div className="flex gap-2">
           <Link to="edit" className={plainLink}>Edit</Link>

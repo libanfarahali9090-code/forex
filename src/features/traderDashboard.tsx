@@ -41,7 +41,7 @@ function BacktestProgress() {
           {' '}{data.records} historical records.
         </p>
       )}
-      <Link to="/backtest" className="mt-2 inline-block py-2 text-sm text-accent">Open the laboratory</Link>
+      <Link to="/backtest" className="mt-2 inline-block py-2 text-sm text-accent tap">Open the laboratory</Link>
     </Card>
   );
 }

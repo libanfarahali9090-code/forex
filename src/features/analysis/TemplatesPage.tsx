@@ -52,7 +52,7 @@ export default function TemplatesPage() {
 
   return (
     <>
-      <Link to="/analysis" className="mb-2 inline-block py-2 text-sm text-accent">Back to analysis</Link>
+      <Link to="/analysis" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to analysis</Link>
       <PageHeader title="Analysis templates" />
       <div className="grid gap-4">
         <Card title="Saved templates">

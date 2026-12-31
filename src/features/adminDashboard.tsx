@@ -140,7 +140,7 @@ export default function AdminDashboard() {
               ))}
             </ul>
           )}
-          <Link to="/admin/traders" className="mt-2 inline-block py-2 text-sm text-accent">Manage traders</Link>
+          <Link to="/admin/traders" className="mt-2 inline-block py-2 text-sm text-accent tap">Manage traders</Link>
         </Card>
       </div>
 

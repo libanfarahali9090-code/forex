@@ -106,7 +106,7 @@ export function LoginPage() {
         <Input label="Password" name="password" type="password" autoComplete="current-password" required />
         <ErrorNote>{error}</ErrorNote>
         <Button type="submit" busy={busy}>Sign in</Button>
-        <Link to="/forgot-password" className="py-1 text-center text-sm text-accent">Forgot password?</Link>
+        <Link to="/forgot-password" className="py-1 text-center text-sm text-accent tap">Forgot password?</Link>
         <p className="text-center text-xs text-muted">Accounts are created by your administrator.</p>
       </form>
     </AuthShell>
@@ -142,7 +142,7 @@ export function ForgotPasswordPage() {
           <Button type="submit" busy={busy}>Send reset link</Button>
         </form>
       )}
-      <Link to="/login" className="mt-4 block py-1 text-center text-sm text-accent">Back to sign in</Link>
+      <Link to="/login" className="mt-4 block py-1 text-center text-sm text-accent tap">Back to sign in</Link>
     </AuthShell>
   );
 }
@@ -186,14 +186,14 @@ export function ResetPasswordPage() {
       {done ? (
         <>
           <p className="text-sm text-muted">Your password has been updated.</p>
-          <Link to="/" className="mt-4 block py-1 text-center text-sm text-accent">Continue</Link>
+          <Link to="/" className="mt-4 block py-1 text-center text-sm text-accent tap">Continue</Link>
         </>
       ) : session ? (
         <PasswordForm onDone={() => setDone(true)} />
       ) : (
         <>
           <p className="text-sm text-muted">This reset link is invalid or has expired.</p>
-          <Link to="/forgot-password" className="mt-4 block py-1 text-center text-sm text-accent">Request a new link</Link>
+          <Link to="/forgot-password" className="mt-4 block py-1 text-center text-sm text-accent tap">Request a new link</Link>
         </>
       )}
     </AuthShell>

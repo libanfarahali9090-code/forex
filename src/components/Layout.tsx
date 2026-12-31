@@ -155,13 +155,32 @@ function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [more, setMore] = useState(false);
+  // Tablets can open the full sidebar over the page.
+  const [expanded, setExpanded] = useState(false);
   const { profile } = useAuth();
   const { pathname } = useLocation();
   // Tablets always get the compact rail.
   // The chart page needs the width, so it gets the compact rail too.
   const wide = pathname === '/chart';
   const compact = collapsed || wide;
-  const rail: Rail = compact ? 'always' : 'tablet';
+  // Dashboards and record lists use more of a very wide screen; forms stay narrow.
+  const broad = ['/', '/journal', '/backtest', '/reports', '/admin/activity'].includes(pathname);
+  const rail: Rail = expanded ? 'never' : compact ? 'always' : 'tablet';
+
+  useEffect(() => { setExpanded(false); }, [pathname]);
+
+  useEffect(() => {
+    if (!expanded) return;
+    const desktop = window.matchMedia('(min-width: 1024px)');
+    const close = () => setExpanded(false);
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+    window.addEventListener('keydown', onKey);
+    desktop.addEventListener('change', close);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      desktop.removeEventListener('change', close);
+    };
+  }, [expanded]);
 
   function toggle() {
     setCollapsed(!collapsed);
@@ -170,10 +189,24 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className={`print:hidden sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${compact ? 'w-18' : 'w-18 lg:w-64'}`}>
+      {expanded && (
+        <>
+          <div className="hidden w-18 shrink-0 md:block lg:hidden" />
+          <div aria-hidden onClick={() => setExpanded(false)} className="fixed inset-0 z-20 hidden bg-black/60 md:block lg:hidden" />
+        </>
+      )}
+      <aside className={`print:hidden top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${expanded ? 'fixed left-[env(safe-area-inset-left)] z-30 w-64' : `sticky ${compact ? 'w-18' : 'w-18 lg:w-64'}`}`}>
         <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${compact ? '' : 'lg:justify-between lg:pl-4'}`}>
-          {!compact && <span className="hidden lg:inline"><Brand /></span>}
-          <span className={`text-sm font-bold text-accent ${compact ? '' : 'lg:hidden'}`} aria-hidden>FC</span>
+          {expanded ? <span className="min-w-0 flex-1"><Brand /></span> : (
+            <>
+              {!compact && <span className="hidden lg:inline"><Brand /></span>}
+              <span className={`hidden text-sm font-bold text-accent ${compact ? 'lg:inline' : ''}`} aria-hidden>FC</span>
+            </>
+          )}
+          <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
+            aria-label={expanded ? 'Close sidebar' : 'Open sidebar'} className={`flex size-11 shrink-0 items-center justify-center rounded-md lg:hidden ${idle}`}>
+            {expanded ? <PanelLeftClose className="size-4.5" /> : <PanelLeftOpen className="size-4.5" />}
+          </button>
           <button type="button" onClick={toggle} className={`hidden size-9 items-center justify-center rounded-md ${wide ? '' : 'lg:flex'} ${idle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </button>
@@ -202,12 +235,12 @@ export default function Layout() {
           <span className="md:hidden"><Brand /></span>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link to="/profile" aria-label="Your profile" className="hidden size-9 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-on-accent md:flex">
+            <Link to="/profile" aria-label="Your profile" className="tap hidden size-9 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-on-accent md:flex">
               {(profile?.full_name || profile?.email || '').charAt(0).toUpperCase()}
             </Link>
           </div>
         </header>
-        <main key={pathname} className={`mx-auto p-4 pb-24 ${wide ? 'md:p-3' : 'max-w-7xl md:p-6'}`}><Outlet /></main>
+        <main key={pathname} className={`mx-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] ${wide ? 'md:p-3' : `max-w-7xl md:p-6 ${broad ? 'min-[1920px]:max-w-[104rem]' : ''}`}`}><Outlet /></main>
       </div>
 
       <TabBar more={more} onMore={() => setMore(true)} />

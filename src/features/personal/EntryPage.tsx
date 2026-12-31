@@ -51,7 +51,7 @@ export default function EntryPage() {
 
   return (
     <>
-      <Link to="/personal" className="mb-2 inline-block py-2 text-sm text-accent">Back to your journal</Link>
+      <Link to="/personal" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to your journal</Link>
       <PageHeader title={entry.title} action={(
         <div className="flex gap-2">
           <Link to="edit" className={plainLink}>Edit</Link>
@@ -69,7 +69,7 @@ export default function EntryPage() {
             <ul className="grid gap-1 text-sm">
               {entry.attachment_paths.map((path) => (
                 <li key={path}>
-                  <a href={links[path]} target="_blank" rel="noreferrer" className="inline-block py-1 break-all text-accent">{attachmentName(path)}</a>
+                  <a href={links[path]} target="_blank" rel="noreferrer" className="inline-block py-1 break-all text-accent tap">{attachmentName(path)}</a>
                 </li>
               ))}
             </ul>

@@ -185,7 +185,7 @@ export default function BookPage() {
 
   return (
     <>
-      <Link to="/library" className="mb-2 inline-block py-2 text-sm text-accent">Back to the library</Link>
+      <Link to="/library" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to the library</Link>
       <PageHeader title={book.title} action={editable && (
         <div className="flex gap-2">
           <Link to="edit" className={plainLink}>Edit</Link>

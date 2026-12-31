@@ -70,7 +70,7 @@ export default function AdminSummaries() {
             </table>
           </div>
         )}
-        <Link to="/reports" className="mt-2 inline-block py-2 text-sm text-accent">Open full reports</Link>
+        <Link to="/reports" className="mt-2 inline-block py-2 text-sm text-accent tap">Open full reports</Link>
       </Card>
     </div>
   );

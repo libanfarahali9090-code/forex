@@ -72,22 +72,22 @@ export function GoalsAndReminders() {
             ))}
           </ul>
         ))}
-        <Link to="/goals" className="mt-2 inline-block py-2 text-sm text-accent">Open goals</Link>
+        <Link to="/goals" className="mt-2 inline-block py-2 text-sm text-accent tap">Open goals</Link>
       </Card>
       <Card title="Study reminders">
         {state ?? (!due.length && !checklist && !data!.reading.length ? <Empty>Nothing due this week.</Empty> : (
           <ul className="grid gap-2 text-sm">
             {due.map((g) => (
               <li key={g.id}>
-                <Link to="/goals" className="flex justify-between gap-3">
+                <Link to="/goals" className="tap flex items-center justify-between gap-3">
                   <span className="min-w-0 truncate">{g.title}</span>
                   <span className={g.due_date! < todayIn(profile.timezone) ? 'text-danger' : 'text-muted'}>{formatDate(g.due_date!)}</span>
                 </Link>
               </li>
             ))}
-            {checklist > 0 && <li><Link to="/goals" className="text-accent">{checklist} checklist {checklist === 1 ? 'item' : 'items'} left today</Link></li>}
+            {checklist > 0 && <li><Link to="/goals" className="tap text-accent">{checklist} checklist {checklist === 1 ? 'item' : 'items'} left today</Link></li>}
             {data!.reading.map((r) => (
-              <li key={r.book_id}><Link to={`/library/${r.book_id}`} className="block truncate">Continue reading {r.books?.title} <span className="text-muted">({r.progress}%)</span></Link></li>
+              <li key={r.book_id}><Link to={`/library/${r.book_id}`} className="tap block truncate py-3 md:py-0">Continue reading {r.books?.title} <span className="text-muted">({r.progress}%)</span></Link></li>
             ))}
           </ul>
         ))}

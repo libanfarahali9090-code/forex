@@ -69,7 +69,7 @@ export default function HistoryTradePage() {
 
   return (
     <>
-      <Link to={`/backtest/${id}`} className="mb-2 inline-block py-2 text-sm text-accent">Back to project</Link>
+      <Link to={`/backtest/${id}`} className="mb-2 inline-block py-2 text-sm text-accent tap">Back to project</Link>
       <PageHeader title="Historical record" action={
         <div className="flex gap-2">
           <Link to="edit" className={plainLink}>Edit</Link>
