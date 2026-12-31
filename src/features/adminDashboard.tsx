@@ -2,21 +2,19 @@ import { Clock, UserCheck, Users, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Donut from '../components/Donut';
+import Sessions from '../components/Sessions';
 import { Badge, Card, Empty, ErrorNote, Spinner, StatTile } from '../components/ui';
-import { formatDate, formatDateTime, supabase, type Profile } from '../lib/supabase';
+import { formatDate, supabase, type Profile } from '../lib/supabase';
 
-type Activity = { id: number; action: string; entity: string; created_at: string; profiles: { full_name: string; email: string } | null };
 type Newest = Pick<Profile, 'id' | 'full_name' | 'email' | 'status' | 'created_at'>;
 type Data = {
   total: number; active: number; pending: number; suspended: number;
   records: [string, number][];
   days: { date: Date; count: number }[];
   newest: Newest[];
-  activity: Activity[];
 };
 
 const head = { count: 'exact', head: true } as const;
-const words = (s: string) => s.replaceAll('_', ' ');
 
 /** The last seven calendar days on this device, oldest first. */
 function lastWeek() {
@@ -34,7 +32,7 @@ function total({ count, error }: { count: number | null; error: unknown }) {
 async function load(): Promise<Data> {
   const traders = () => supabase.from('profiles').select('id', head).eq('role', 'trader');
   const dates = lastWeek();
-  const [counts, records, days, newest, activity] = await Promise.all([
+  const [counts, records, days, newest] = await Promise.all([
     Promise.all([traders(), traders().eq('status', 'active'), traders().eq('status', 'pending'), traders().eq('status', 'suspended')]),
     Promise.all([
       supabase.from('trades').select('id', head).is('archived_at', null),
@@ -48,12 +46,8 @@ async function load(): Promise<Data> {
     })),
     supabase.from('profiles').select('id, full_name, email, status, created_at').eq('role', 'trader')
       .order('created_at', { ascending: false }).limit(5),
-    supabase.from('activity_logs')
-      .select('id, action, entity, created_at, profiles(full_name, email)')
-      .order('created_at', { ascending: false }).limit(10),
   ]);
   if (newest.error) throw newest.error;
-  if (activity.error) throw activity.error;
   const [all, active, pending, suspended] = counts.map(total);
   const [trades, projects, history] = records.map(total);
   return {
@@ -61,7 +55,6 @@ async function load(): Promise<Data> {
     records: [['Journal records', trades], ['Backtest projects', projects], ['Historical records', history]],
     days: days.map((result, i) => ({ date: dates[i], count: total(result) })),
     newest: newest.data as Newest[],
-    activity: activity.data as unknown as Activity[],
   };
 }
 
@@ -148,28 +141,7 @@ export default function AdminDashboard() {
         </Card>
       </div>
 
-      <Card title="Recent activity">
-        {data.activity.length === 0 ? <Empty>No activity recorded yet.</Empty> : (
-          <table className="w-full table-fixed text-sm">
-            <thead className="border-b border-line text-left text-xs text-muted">
-              <tr>
-                <th scope="col" className="py-2 pr-2 font-medium">Who</th>
-                <th scope="col" className="py-2 pr-2 font-medium">Action</th>
-                <th scope="col" className="py-2 text-right font-medium">When</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {data.activity.map((a) => (
-                <tr key={a.id}>
-                  <td className="truncate py-3 pr-2 font-medium">{a.profiles?.full_name || a.profiles?.email || 'System'}</td>
-                  <td className="py-3 pr-2 break-words">{words(a.action)} on {words(a.entity)}</td>
-                  <td className="py-3 text-right text-muted"><time dateTime={a.created_at}>{formatDateTime(a.created_at)}</time></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </Card>
+      <Sessions large />
     </div>
   );
 }
