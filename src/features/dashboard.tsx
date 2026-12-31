@@ -1,5 +1,6 @@
+import { UserCheck, Users, UserX } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Card, Empty, ErrorNote, PageHeader, Spinner } from '../components/ui';
+import { Card, Empty, ErrorNote, PageHeader, Spinner, StatTile } from '../components/ui';
 import { formatDateTime, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import TraderDashboard from './traderDashboard';
@@ -33,12 +34,9 @@ function AdminDashboard() {
   return (
     <div className="grid gap-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        {['Total traders', 'Active traders', 'Suspended traders'].map((label, i) => (
-          <Card key={label}>
-            <p className="text-xs text-muted">{label}</p>
-            <p className="mt-1 text-2xl font-semibold tabular-nums">{data.counts[i]}</p>
-          </Card>
-        ))}
+        <StatTile label="Total traders" value={data.counts[0]} icon={Users} />
+        <StatTile label="Active traders" value={data.counts[1]} icon={UserCheck} tone="success" />
+        <StatTile label="Suspended traders" value={data.counts[2]} icon={UserX} tone="danger" />
       </div>
       <Card title="Recent activity">
         {data.activity.length === 0 ? <Empty>No activity recorded yet.</Empty> : (

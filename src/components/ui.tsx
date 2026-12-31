@@ -1,4 +1,4 @@
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircle, type LucideIcon } from 'lucide-react';
 import {
   createContext, useCallback, useContext, useEffect, useId, useRef, useState,
   type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes,
@@ -52,7 +52,7 @@ export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLS
 }
 
 export const Card = ({ title, children, className = '' }: { title?: string; children: ReactNode; className?: string }) => (
-  <section className={`min-w-0 rounded-lg border border-line bg-card p-4 md:p-5 ${className}`}>
+  <section className={`min-w-0 rounded-xl border border-line bg-card p-4 shadow-card md:p-5 ${className}`}>
     {title && <h2 className="mb-4 text-sm font-semibold">{title}</h2>}
     {children}
   </section>
@@ -63,6 +63,26 @@ export const PageHeader = ({ title, action }: { title: string; action?: ReactNod
     <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
     {action}
   </div>
+);
+
+const tones = {
+  accent: 'bg-accent/12 text-accent',
+  info: 'bg-info/12 text-info',
+  success: 'bg-success/12 text-success',
+  warn: 'bg-warn/15 text-warn',
+  danger: 'bg-danger/12 text-danger',
+};
+
+export const StatTile = ({ label, value, icon: Icon, tone = 'accent' }: { label: string; value: ReactNode; icon: LucideIcon; tone?: keyof typeof tones }) => (
+  <Card className="flex items-center justify-between gap-2">
+    <div className="min-w-0">
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">{value}</p>
+    </div>
+    <span aria-hidden className={`flex size-8 shrink-0 items-center justify-center rounded-lg sm:size-10 ${tones[tone]}`}>
+      <Icon className="size-4 sm:size-5" />
+    </span>
+  </Card>
 );
 
 export const Spinner = () => (

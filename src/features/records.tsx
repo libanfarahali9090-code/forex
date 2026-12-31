@@ -23,7 +23,7 @@ export function Summary({ figures: f }: { figures: Figures }) {
     { label: 'Profit factor', value: f.profitFactor === null ? '—' : String(f.profitFactor), detail: f.maxDrawdown === undefined ? undefined : `Max drawdown ${f.maxDrawdown}R` },
   ];
   return (
-    <dl className="panel-white grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
+    <dl className="shadow-card grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line lg:grid-cols-4">
       {cells.map((c, i) => (
         <div key={c.label} className="min-w-0 bg-card p-4">
           <dt className="text-xs text-muted">{c.label}</dt>

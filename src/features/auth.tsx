@@ -49,6 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!profile) return;
     document.documentElement.dataset.theme = profile.theme;
+    try { localStorage.setItem('theme', profile.theme); } catch { /* preference only */ }
   }, [profile]);
 
   const value: Auth = {
