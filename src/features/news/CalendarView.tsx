@@ -1,4 +1,4 @@
-import { CalendarDays, Check, RefreshCw } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Empty, Spinner } from '../../components/ui';
 import { countryInfo, surprise } from '../../lib/calendar';
@@ -7,7 +7,7 @@ import { useAuth } from '../auth';
 type Release = { title: string; time: string; country: string; impact: 'high' | 'medium' | 'low' | 'none'; previous: string; consensus: string; actual: string };
 
 const FULL = 'https://www.myfxbook.com/forex-economic-calendar';
-const IMPACTS = ['all', 'high', 'medium', 'low'] as const;
+const IMPACTS = ['high', 'medium', 'low'] as const;
 // The currencies most traders follow are always in reach; the rest sit behind "More".
 const MAJORS = ['USD', 'EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'NZD', 'CNY'];
 const stripe = { high: 'border-l-danger', medium: 'border-l-warn', low: 'border-l-info', none: 'border-l-line' };
@@ -18,24 +18,28 @@ function until(ms: number) {
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-function saved() {
-  try { return IMPACTS.find((i) => i === localStorage.getItem('calendar-impact')) ?? 'all'; } catch { return 'all'; }
-}
-
-function savedCurrencies(): string[] {
+// Filter choices are remembered on this device.
+function savedList(key: string): string[] {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem('calendar-currencies') ?? '[]');
-    return Array.isArray(value) ? value.filter((c) => typeof c === 'string') : [];
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
+    return Array.isArray(value) ? value.filter((v) => typeof v === 'string') : [];
   } catch { return []; }
 }
+
+function save(key: string, list: string[]) {
+  try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* preference only */ }
+}
+
+const toggled = (list: string[], value: string) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
 export default function CalendarView() {
   const { timezone } = useAuth().profile!;
   const [events, setEvents] = useState<Release[]>();
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [impact, setImpact] = useState(saved);
-  const [picked, setPicked] = useState(savedCurrencies);
+  const [impacts, setImpacts] = useState(() => savedList('calendar-impacts'));
+  const [picked, setPicked] = useState(() => savedList('calendar-currencies'));
+  const [open, setOpen] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [more, setMore] = useState(false);
 
@@ -62,7 +66,7 @@ export default function CalendarView() {
 
   const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: timezone });
   const day = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: timezone });
-  const shown = (events ?? []).filter((e) => (impact === 'all' || e.impact === impact)
+  const shown = (events ?? []).filter((e) => (!impacts.length || impacts.includes(e.impact))
     && (!picked.length || picked.includes(countryInfo(e.country).currency)));
   const next = shown.find((e) => Date.parse(e.time) > now);
   // A chosen currency stays listed even on a day without its events, so it can be switched off.
@@ -71,11 +75,12 @@ export default function CalendarView() {
   const others = [...present].filter((c) => !MAJORS.includes(c)).sort();
   const currencies = [...majors, ...others.filter((c) => more || picked.includes(c))];
   const hidden = others.filter((c) => !picked.includes(c)).length;
-  const pick = (list: string[]) => {
-    setPicked(list);
-    try { localStorage.setItem('calendar-currencies', JSON.stringify(list)); } catch { /* preference only */ }
-  };
-  const chip = (on: boolean) => `h-10 rounded-lg border text-sm font-medium sm:min-w-16 sm:px-3 md:h-9 ${on ? 'border-accent bg-accent/12 text-accent' : 'border-line text-muted hover:text-text'}`;
+  const pickImpacts = (list: string[]) => { setImpacts(list); save('calendar-impacts', list); };
+  const pick = (list: string[]) => { setPicked(list); save('calendar-currencies', list); };
+  const chosen = impacts.length + picked.length;
+  const summary = [...IMPACTS.filter((i) => impacts.includes(i)).map((i) => i[0].toUpperCase() + i.slice(1)), ...picked].join(', ');
+  const chip = (on: boolean) => `flex h-10 items-center justify-center gap-1 rounded-lg border text-sm font-medium capitalize sm:min-w-20 sm:px-3 md:h-9 ${on ? 'border-accent bg-accent/12 text-accent' : 'border-line text-muted hover:text-text'}`;
+  const heading = 'text-xs font-semibold tracking-wider text-muted uppercase';
   const icon = 'flex size-10 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:text-text md:size-9';
 
   return (
@@ -96,30 +101,50 @@ export default function CalendarView() {
         </div>
       )}
 
-      <div className="grid gap-3 rounded-xl border border-line bg-card p-3 shadow-card">
-        <div className="grid grid-cols-4 gap-1 rounded-lg bg-bg p-1" role="group" aria-label="Impact">
-          {IMPACTS.map((i) => (
-            <button key={i} type="button" aria-pressed={impact === i}
-              onClick={() => { setImpact(i); try { localStorage.setItem('calendar-impact', i); } catch { /* preference only */ } }}
-              className={`h-10 rounded-md text-sm font-medium capitalize md:h-8 ${impact === i ? 'bg-card text-text shadow-card' : 'text-muted hover:text-text'}`}>
-              {i}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-5 gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Currencies">
-          <button type="button" aria-pressed={!picked.length} onClick={() => pick([])} className={chip(!picked.length)}>All</button>
-          {currencies.map((c) => (
-            <button key={c} type="button" aria-pressed={picked.includes(c)} className={chip(picked.includes(c))}
-              onClick={() => pick(picked.includes(c) ? picked.filter((p) => p !== c) : [...picked, c])}>
-              {c}
-            </button>
-          ))}
-          {hidden > 0 && (
-            <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="col-span-2 h-10 rounded-lg text-sm font-medium whitespace-nowrap text-accent sm:px-3 md:h-9">
-              {more ? 'Less' : `+${hidden} more`}
-            </button>
-          )}
-        </div>
+      <div className="overflow-hidden rounded-xl border border-line bg-card shadow-card">
+        <button type="button" aria-expanded={open} aria-controls="calendar-filters" onClick={() => setOpen(!open)} className="flex min-h-13 w-full items-center gap-3 px-3 py-2 text-left">
+          <SlidersHorizontal className="size-4 shrink-0 text-accent" aria-hidden />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Filters{chosen > 0 && ` (${chosen})`}</span>
+            <span className="block truncate text-xs text-muted">{summary || 'All impacts and currencies'}</span>
+          </span>
+          <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+        {open && (
+          <div id="calendar-filters" className="grid gap-4 border-t border-line p-3">
+            <div className="grid gap-2" role="group" aria-label="Impact">
+              <p aria-hidden className={heading}>Impact</p>
+              <div className="grid grid-cols-3 gap-2 sm:flex">
+                {IMPACTS.map((i) => (
+                  <button key={i} type="button" aria-pressed={impacts.includes(i)} onClick={() => pickImpacts(toggled(impacts, i))} className={chip(impacts.includes(i))}>
+                    {impacts.includes(i) && <Check className="size-3.5" aria-hidden />}{i}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="grid gap-2" role="group" aria-label="Currencies">
+              <p aria-hidden className={heading}>Currency</p>
+              <div className="grid grid-cols-4 gap-2 sm:flex sm:flex-wrap">
+                {currencies.map((c) => (
+                  <button key={c} type="button" aria-pressed={picked.includes(c)} onClick={() => pick(toggled(picked, c))} className={chip(picked.includes(c))}>
+                    {picked.includes(c) && <Check className="size-3.5" aria-hidden />}{c}
+                  </button>
+                ))}
+                {hidden > 0 && (
+                  <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="col-span-2 h-10 rounded-lg text-sm font-medium whitespace-nowrap text-accent sm:px-3 md:h-9">
+                    {more ? 'Less' : `+${hidden} more`}
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <button type="button" disabled={!chosen} onClick={() => { pickImpacts([]); pick([]); }} className="h-11 flex-1 rounded-lg border border-line text-sm font-medium disabled:opacity-50 sm:flex-none sm:px-6 md:h-9">Clear all</button>
+              <button type="button" onClick={() => setOpen(false)} className="h-11 flex-1 rounded-lg bg-accent-btn text-sm font-medium text-on-accent sm:flex-none sm:px-6 md:h-9">
+                Show {shown.length} {shown.length === 1 ? 'event' : 'events'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {!events ? (failed ? (
