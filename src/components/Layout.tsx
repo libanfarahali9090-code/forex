@@ -1,4 +1,4 @@
-import { ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
+import { BookHeart, BookOpen, ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
@@ -13,7 +13,9 @@ const workspace = [
 const research = [
   { to: '/news', label: 'News', icon: Newspaper },
   { to: '/analysis', label: 'Analysis', icon: ChartCandlestick },
+  { to: '/library', label: 'Library', icon: BookOpen },
 ];
+const personal = [{ to: '/personal', label: 'Personal journal', icon: BookHeart }];
 const account = [
   { to: '/profile', label: 'Profile', icon: User },
   { to: '/settings', label: 'Settings', icon: Settings },
@@ -92,6 +94,7 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
           </button>
         </div>
         <nav aria-label="Research" className="grid gap-1"><Items items={research} rail="never" onNavigate={onClose} /></nav>
+        <nav aria-label="Personal" className="grid gap-1 border-t border-line pt-3"><Items items={personal} rail="never" onNavigate={onClose} /></nav>
         <Sessions />
         <AccountBlock rail="never" onNavigate={onClose} />
       </div>
@@ -106,7 +109,7 @@ const Brand = () => (
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
   const { pathname } = useLocation();
   const tab = 'flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem]';
-  const inMore = [...research, ...account, ...admin].some((i) => pathname.startsWith(i.to));
+  const inMore = [...research, ...personal, ...account, ...admin].some((i) => pathname.startsWith(i.to));
   const link = ({ to, label: text, icon: Icon }: (typeof workspace)[number]) => (
     <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `${tab} ${isActive ? 'font-medium text-accent' : 'text-muted'}`}>
       <Icon className="size-5" aria-hidden />
@@ -161,6 +164,8 @@ export default function Layout() {
             <Items items={workspace} rail={rail} />
             <div className="my-2 border-t border-line" />
             <Items items={research} rail={rail} />
+            <div className="my-2 border-t border-line" />
+            <Items items={personal} rail={rail} />
           </nav>
           <div className="mt-auto grid gap-3">
             {!collapsed && <div className="hidden lg:block"><Sessions /></div>}

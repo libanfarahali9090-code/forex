@@ -19,6 +19,12 @@ import Dashboard from '../features/dashboard';
 import JournalPage from '../features/journal/JournalPage';
 import TradeFormPage from '../features/journal/TradeForm';
 import TradePage from '../features/journal/TradePage';
+import BookFormPage from '../features/library/BookForm';
+import BookPage from '../features/library/BookPage';
+import LibraryPage from '../features/library/LibraryPage';
+import EntryFormPage from '../features/personal/EntryForm';
+import EntryPage from '../features/personal/EntryPage';
+import PersonalPage from '../features/personal/PersonalPage';
 import TradersPage from '../features/traders';
 
 // Navigation guards only. Real enforcement is row level security in the database.
@@ -81,6 +87,14 @@ export default function App() {
         <Route path="analysis/templates" element={<TemplatesPage />} />
         <Route path="analysis/:id" element={<AnalysisView />} />
         <Route path="analysis/:id/edit" element={<AnalysisFormPage />} />
+        <Route path="library" element={<LibraryPage />} />
+        <Route path="library/new" element={<BookFormPage />} />
+        <Route path="library/:id" element={<BookPage />} />
+        <Route path="library/:id/edit" element={<BookFormPage />} />
+        <Route path="personal" element={<PersonalPage />} />
+        <Route path="personal/new" element={<EntryFormPage />} />
+        <Route path="personal/:id" element={<EntryPage />} />
+        <Route path="personal/:id/edit" element={<EntryFormPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="admin/traders" element={<AdminOnly />} />
