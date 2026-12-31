@@ -98,7 +98,7 @@ export default function NewsPage() {
 
   return (
     <>
-      <PageHeader title="News & Economic Calendar" action={<Link to="/news/new" className={primaryLink}>Add event</Link>} />
+      <PageHeader title="News & Economic Calendar" action={section === 'events' && <Link to="/news/new" className={primaryLink}>Add event</Link>} />
       <div className="mb-3"><Tabs label="Section" value={section} options={[['today', 'Calendar'], ['live', 'Live news'], ['events', 'My events']]} onChange={(v) => set({ tab: v })} /></div>
       {section === 'today' ? <CalendarView /> : section === 'live' ? <LiveNews /> : (
       <>

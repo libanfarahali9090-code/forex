@@ -10,25 +10,25 @@ type Item = { to: string; label: string; icon: typeof Plus; tone?: string };
 
 // Later phases add their entries here once the pages work.
 const workspace: Item[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/journal', label: 'Journal', icon: NotebookPen },
-  { to: '/backtest', label: 'Backtesting', icon: FlaskConical },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard, tone: 'bg-accent/15 text-accent' },
+  { to: '/journal', label: 'Journal', icon: NotebookPen, tone: 'bg-info/15 text-info' },
+  { to: '/backtest', label: 'Backtesting', icon: FlaskConical, tone: 'bg-warn/15 text-warn' },
 ];
-const chart: Item = { to: '/chart', label: 'Chart', icon: ChartLine };
+const chart: Item = { to: '/chart', label: 'Chart', icon: ChartLine, tone: 'bg-success/15 text-success' };
 const account: Item[] = [
-  { to: '/settings', label: 'Settings', icon: Settings },
-  { to: '/profile', label: 'Profile', icon: User },
+  { to: '/profile', label: 'Profile', icon: User, tone: 'bg-info/15 text-info' },
+  { to: '/settings', label: 'Settings', icon: Settings, tone: 'bg-accent/15 text-accent' },
 ];
-// Grouped entries get a coloured round icon.
+// The menu is grouped by what the trader is doing.
 const research: Item[] = [
   { to: '/news', label: 'News', icon: Newspaper, tone: 'bg-success/15 text-success' },
   { to: '/analysis', label: 'Analysis', icon: ChartCandlestick, tone: 'bg-info/15 text-info' },
   { to: '/library', label: 'Library', icon: BookOpen, tone: 'bg-warn/15 text-warn' },
 ];
-const personal: Item[] = [
-  { to: '/personal', label: 'Personal journal', icon: BookHeart, tone: 'bg-danger/15 text-danger' },
+const progress: Item[] = [
   { to: '/reports', label: 'Reports', icon: ChartColumn, tone: 'bg-accent/15 text-accent' },
   { to: '/goals', label: 'Goals', icon: Target, tone: 'bg-success/15 text-success' },
+  { to: '/personal', label: 'Personal journal', icon: BookHeart, tone: 'bg-danger/15 text-danger' },
 ];
 const admin: Item[] = [
   { to: '/admin/traders', label: 'Traders', icon: Users, tone: 'bg-info/15 text-info' },
@@ -80,11 +80,11 @@ function Items({ items, rail, onNavigate, onTip }: { items: Item[]; rail: Rail; 
   ));
 }
 
-function Section({ title, rail, children }: { title?: string; rail: Rail; children: ReactNode }) {
+function Section({ title, rail, children }: { title: string; rail: Rail; children: ReactNode }) {
+  // The narrow menu has no room for the longer names, so a line separates its groups instead.
   return (
-    <nav aria-label={title ?? 'Account'} className="grid gap-0.5">
-      {title ? <p aria-hidden className={`px-1 pb-1 text-xs text-muted ${rail === 'always' ? 'text-center' : rail === 'tablet' ? 'text-center lg:text-left' : ''}`}>{title}</p>
-        : <div className="mx-1 mb-2 border-t border-line" />}
+    <nav aria-label={title} className="grid shrink-0 gap-0.5 border-t border-line pt-3">
+      <p aria-hidden className={`px-1 pb-1 text-xs font-semibold tracking-wider text-muted uppercase ${full[rail]}`}>{title}</p>
       {children}
     </nav>
   );
@@ -122,11 +122,11 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
   const term = query.trim().toLowerCase();
   const match = (items: Item[]) => items.filter((i) => i.label.toLowerCase().includes(term));
   const groups = [
-    { title: 'Menu', items: match([...workspace, chart]) },
-    { title: undefined, items: match(account) },
+    { title: 'Trading', items: match([...workspace, chart]) },
     { title: 'Research', items: match(research) },
-    { title: 'Personal', items: match(personal) },
+    { title: 'Progress', items: match(progress) },
     { title: 'Admin', items: profile?.role === 'admin' ? match(admin) : [] },
+    { title: 'Account', items: match(account) },
   ].filter((g) => g.items.length);
 
   return (
@@ -161,7 +161,7 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
         </Link>
         {groups.length === 0 && <p className="py-4 text-center text-sm text-muted">No pages found</p>}
         {groups.map((g) => (
-          <Section key={g.title ?? 'account'} title={g.title} rail={rail}>
+          <Section key={g.title} title={g.title} rail={rail}>
             <Items items={g.items} rail={rail} onNavigate={onNavigate} onTip={onTip} />
           </Section>
         ))}
@@ -233,7 +233,7 @@ function Brand() {
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
   const { pathname } = useLocation();
   const tab = 'flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem]';
-  const inMore = [chart, ...research, ...personal, ...account, ...admin].some((i) => pathname.startsWith(i.to));
+  const inMore = [chart, ...research, ...progress, ...account, ...admin].some((i) => pathname.startsWith(i.to));
   const link = ({ to, label: text, icon: Icon }: (typeof workspace)[number]) => (
     <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `${tab} ${isActive ? 'font-medium text-accent' : 'text-muted'}`}>
       <Icon className="size-5" aria-hidden />
