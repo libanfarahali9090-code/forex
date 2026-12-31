@@ -24,3 +24,25 @@ test('does not mistake ordinary words for currencies', () => {
   assert.deepEqual(topicsOf('They tell us about the Federal budget in European terms'), []);
   assert.deepEqual(topicsOf('US stocks rise as EURUSD slips'), ['USD', 'EUR', 'Stocks']);
 });
+
+test('reads calendar rows from the feed', async () => {
+  // @ts-expect-error plain JavaScript used by the server function
+  const { parseCalendar } = await import('../api/_calendar.js');
+  const table = `<table><tr><th>Time left</th><th>Impact</th><th>Previous</th><th>Consensus</th><th>Actual</th></tr>
+    <tr><td>-70 seconds</td><td><span class='sprite sprite-common sprite-high-impact'></span></td><td>8.0%</td><td>7.2%</td><td> 4.8%</td></tr></table>`;
+  const escaped = table.replaceAll('<', '&#60;').replaceAll('>', '&#62;');
+  const xml = `<rss><channel><item><title>Retail Sales YoY</title><link>https://www.myfxbook.com/forex-economic-calendar/greece/retail-sales-yoy</link>
+    <pubDate>Thu, 31 Dec 2026 10:00 GMT</pubDate><description>${escaped}</description></item></channel></rss>`;
+  assert.deepEqual(parseCalendar(xml), [{
+    title: 'Retail Sales YoY', time: '2026-12-31T10:00:00.000Z', country: 'greece', impact: 'high', previous: '8.0%', consensus: '7.2%', actual: '4.8%',
+  }]);
+});
+
+test('knows currencies and surprises', async () => {
+  const { countryInfo, surprise } = await import('../src/lib/calendar.ts');
+  assert.equal(countryInfo('greece').currency, 'EUR');
+  assert.equal(countryInfo('united-states').flag, '🇺🇸');
+  assert.equal(countryInfo('nowhere').currency, '');
+  assert.equal(surprise('4.8%', '7.2%'), 'below');
+  assert.equal(surprise('', '7.2%'), '');
+});
