@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { periodRange, shiftMonth } from '../lib/stats';
 import { Button } from './ui';
 
-export const primaryLink = 'inline-flex h-11 items-center justify-center rounded-md bg-accent-btn px-4 text-sm font-medium text-white md:h-9';
+export const primaryLink = 'inline-flex h-11 items-center justify-center rounded-md bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9';
 export const plainLink = 'inline-flex h-11 items-center justify-center rounded-md border border-line px-4 text-sm font-medium md:h-9';
 
 /** Filters kept in the address, so back and reload preserve them. */
@@ -24,17 +24,6 @@ export function useQuery() {
 
 /** Characters with meaning in the API's filter syntax are removed from search text. */
 export const searchTerm = (value: string) => value.replace(/[,()*%\\"]/g, ' ').trim();
-
-export const Tabs = ({ value, options, onChange }: { value: string; options: [string, string][]; onChange: (v: string) => void }) => (
-  <div className="mb-3 flex gap-1 overflow-x-auto border-b border-line">
-    {options.map(([v, label]) => (
-      <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}
-        className={`h-11 shrink-0 border-b-2 px-3 text-sm font-medium md:h-9 ${value === v ? 'border-accent text-text' : 'border-transparent text-muted'}`}>
-        {label}
-      </button>
-    ))}
-  </div>
-);
 
 export const Pager = ({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (p: number) => void }) =>
   total > size ? (

@@ -6,7 +6,7 @@ import {
 
 type Variant = 'primary' | 'secondary' | 'danger';
 const variants: Record<Variant, string> = {
-  primary: 'bg-accent-btn text-white border-transparent hover:brightness-110',
+  primary: 'bg-accent-btn text-on-accent border-transparent hover:brightness-110',
   secondary: 'bg-transparent text-text border-line hover:bg-bg-2',
   danger: 'bg-transparent text-danger border-line hover:bg-bg-2',
 };
@@ -114,7 +114,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-4 flex justify-center px-4">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-20 z-20 md:bottom-4 flex justify-center px-4">
         {message && <div className="rounded-md border border-line bg-card px-4 py-2 text-sm shadow-lg">{message}</div>}
       </div>
     </ToastContext.Provider>

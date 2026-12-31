@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MonthCalendar, Pager, primaryLink, searchTerm, Tabs, useQuery } from '../../components/research';
+import { MonthCalendar, Pager, primaryLink, searchTerm, useQuery } from '../../components/research';
 import { Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner } from '../../components/ui';
 import { periodRange, todayIn } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
+import { Tabs } from '../records';
 import { CURRENCIES, evidence, type NewsEvent } from './data';
 
 const PAGE = 15;
@@ -95,7 +96,7 @@ export default function NewsPage() {
     <>
       <PageHeader title="News & Economic Calendar" action={<Link to="/news/new" className={primaryLink}>Add event</Link>} />
       <p className="-mt-3 mb-3 text-xs text-muted">Events are entered by hand. There is no live news feed.</p>
-      <Tabs value={view} options={[['list', 'List'], ['calendar', 'Calendar']]} onChange={(v) => set({ view: v === 'list' ? '' : v, day: '' })} />
+      <div className="mb-3"><Tabs label="View" value={view} options={[['list', 'List'], ['calendar', 'Calendar']]} onChange={(v) => set({ view: v === 'list' ? '' : v, day: '' })} /></div>
       <Card className="mb-4">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <div className="col-span-2">

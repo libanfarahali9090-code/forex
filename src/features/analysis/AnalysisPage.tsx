@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MonthCalendar, Pager, plainLink, primaryLink, searchTerm, Tabs, useQuery } from '../../components/research';
+import { MonthCalendar, Pager, plainLink, primaryLink, searchTerm, useQuery } from '../../components/research';
 import { Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner } from '../../components/ui';
 import { periodRange, todayIn } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
+import { Tabs } from '../records';
 import { signedUrls } from '../journal/data';
 import { authorNames, FIELDS, PAIRS, type Analysis } from './data';
 
@@ -63,7 +64,7 @@ export default function AnalysisPage() {
           <Link to={`/analysis/new?instrument=${pair}`} className={primaryLink}>New analysis</Link>
         </div>
       } />
-      <Tabs value={pair} options={PAIRS.map((p) => [p, p])} onChange={(v) => set({ instrument: v, day: '' })} />
+      <div className="mb-3"><Tabs label="Instrument" value={pair} options={PAIRS.map((p) => [p, p])} onChange={(v) => set({ instrument: v, day: '' })} /></div>
       {pair === 'DXY' && <p className="mb-3 text-xs text-muted">The dollar index is for research only.</p>}
       <Card className="mb-4">
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

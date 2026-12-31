@@ -44,6 +44,15 @@ Same local services. All passed, and the Phase 1 and 2 runs were repeated succes
 - Another trader, and the admin's own workspace, cannot see the records
 - No horizontal page overflow at 360 px (wide tables scroll inside their card)
 
+## Phase 4 end-to-end run, 31 Dec 2026
+
+Run after merging the redesigned navigation and record screens. Same local services. All passed, and the Phase 1, 2 and 3 runs were repeated successfully (78 browser checks in total):
+
+- Shared and private news events, private notes, filters and calendar
+- Analysis templates, instrument workspaces, screenshots, search, gallery and calendar history
+- Sharing an analysis and its screenshot, revoking it, and the database enforcing the sharing permission
+- No horizontal page overflow at 360 px
+
 ## Not yet verified
 
 - A hosted Supabase project and a Vercel deployment

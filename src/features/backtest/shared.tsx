@@ -1,18 +1,15 @@
-import { Card } from '../../components/ui';
-import { METRICS, type Analysis } from './data';
+import { METRICS, STATUSES, type Analysis } from './data';
 
-export const primaryLink = 'inline-flex h-11 items-center justify-center rounded-md bg-accent-btn px-4 text-sm font-medium text-white md:h-9';
+export const primaryLink = 'inline-flex h-11 items-center justify-center rounded-md bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9';
 export const plainLink = 'inline-flex h-11 items-center justify-center rounded-md border border-line px-4 text-sm font-medium md:h-9';
 
-export const Tiles = ({ analysis }: { analysis: Analysis }) => (
-  <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-    {METRICS.map(([label, value]) => (
-      <Card key={label}>
-        <p className="text-xs text-muted">{label}</p>
-        <p className="mt-1 text-xl font-semibold tabular-nums">{value(analysis)}</p>
-      </Card>
-    ))}
-  </div>
+const statusColor: Record<string, string> = {
+  planned: 'bg-muted/15 text-muted', in_progress: 'border border-line text-text',
+  completed: 'bg-success/15 text-success', archived: 'bg-muted/15 text-muted',
+};
+
+export const StatusChip = ({ status }: { status: string }) => (
+  <span className={`shrink-0 rounded px-2 py-0.5 text-xs font-medium ${statusColor[status]}`}>{STATUSES[status]}</span>
 );
 
 /** One column per item. Scrolls inside its own box on narrow screens, with the labels kept in view. */
