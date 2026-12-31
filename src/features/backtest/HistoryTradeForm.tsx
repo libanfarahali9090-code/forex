@@ -13,21 +13,16 @@ import TradeCalculator from './TradeCalculator';
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
 
-export type Carry = Pick<HistoryTrade, 'historical_date' | 'session' | 'timeframe'>;
-
 const NOTES = 'Reason for entry:\n\nHow the trade was managed:\n\nEmotions:\n\nMistakes:\n\nLesson:\n';
 
-/** `onSaved` keeps the form on the current page (the chart) instead of opening the record. */
-export function Editor({ project, trade, carry, onSaved }: {
-  project: Project; trade: HistoryTrade | null; carry?: Carry; onSaved?: (saved: HistoryTrade) => void;
-}) {
+function Editor({ project, trade }: { project: Project; trade: HistoryTrade | null }) {
   const profile = useAuth().profile!;
   const navigate = useNavigate();
   const toast = useToast();
   const [v, setV] = useState({
-    historical_date: trade?.historical_date ?? carry?.historical_date ?? project.start_date,
-    session: trade?.session ?? carry?.session ?? '',
-    timeframe: trade?.timeframe ?? carry?.timeframe ?? '15M',
+    historical_date: trade?.historical_date ?? project.start_date,
+    session: trade?.session ?? '',
+    timeframe: trade?.timeframe ?? '15M',
     direction: trade?.direction ?? 'buy',
     setup: text(trade?.setup),
     entry: text(trade?.entry_price),
@@ -118,7 +113,6 @@ export function Editor({ project, trade, carry, onSaved }: {
       return setError('The record was saved, but a screenshot did not upload. Press Save to try again.');
     }
     toast('Historical record saved');
-    if (onSaved) return onSaved(current);
     navigate(`${back}/trades/${current.id}`, { replace: true });
   }
 
@@ -162,7 +156,7 @@ export function Editor({ project, trade, carry, onSaved }: {
         files={files} setFiles={setFiles} removed={removed} setRemoved={setRemoved} setError={setError} />
       <ErrorNote>{error}</ErrorNote>
       <div className="flex justify-end gap-2">
-        {!onSaved && <Link to={saved ? `${back}/trades/${saved.id}` : back} className={plainLink}>Cancel</Link>}
+        <Link to={saved ? `${back}/trades/${saved.id}` : back} className={plainLink}>Cancel</Link>
         <Button type="submit" busy={busy}>Save record</Button>
       </div>
     </form>
