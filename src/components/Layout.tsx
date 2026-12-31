@@ -1,8 +1,9 @@
-import { BookHeart, BookOpen, ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
+import { BookHeart, BookOpen, ChartCandlestick, ChartLine, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
 import Sessions from './Sessions';
+import ThemeToggle from './ThemeToggle';
 
 // Later phases add their entries here once the pages work.
 const workspace = [
@@ -11,6 +12,7 @@ const workspace = [
   { to: '/backtest', label: 'Backtesting', icon: FlaskConical },
 ];
 const research = [
+  { to: '/chart', label: 'Chart', icon: ChartLine },
   { to: '/news', label: 'News', icon: Newspaper },
   { to: '/analysis', label: 'Analysis', icon: ChartCandlestick },
   { to: '/library', label: 'Library', icon: BookOpen },
@@ -31,9 +33,9 @@ type Rail = 'always' | 'tablet' | 'never';
 const label: Record<Rail, string> = { always: 'sr-only', tablet: 'sr-only lg:not-sr-only', never: '' };
 const centre: Record<Rail, string> = { always: 'justify-center', tablet: 'justify-center lg:justify-start', never: '' };
 
-const row = 'relative flex h-11 w-full items-center gap-3 rounded-md px-3 text-sm transition-colors';
-const idle = 'text-muted hover:bg-card hover:text-text';
-const active = 'bg-accent-btn font-medium text-on-accent';
+const row = 'relative flex h-11 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors';
+const idle = 'text-muted hover:bg-bg hover:text-text';
+const active = 'bg-accent/12 font-medium text-accent';
 
 function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rail; onNavigate?: () => void }) {
   return items.map(({ to, label: text, icon: Icon }) => (
@@ -43,7 +45,7 @@ function Items({ items, rail, onNavigate }: { items: typeof workspace; rail: Rai
     >
       {({ isActive }) => (
         <>
-          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-on-accent' : ''}`} aria-hidden />
+          <Icon className={`size-4.5 shrink-0 ${isActive ? 'text-accent' : ''}`} aria-hidden />
           <span className={label[rail]}>{text}</span>
         </>
       )}
@@ -103,7 +105,10 @@ function MoreSheet({ onClose }: { onClose: () => void }) {
 }
 
 const Brand = () => (
-  <span className="text-sm font-bold tracking-widest">FOREX <span className="text-accent">COMMAND</span></span>
+  <span className="flex items-center gap-2 text-sm font-bold tracking-wide">
+    <ChartCandlestick className="size-5 text-accent" aria-hidden />
+    <span>FOREX <span className="text-accent">COMMAND</span></span>
+  </span>
 );
 
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
@@ -136,9 +141,13 @@ function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const [more, setMore] = useState(false);
+  const { profile } = useAuth();
   const { pathname } = useLocation();
   // Tablets always get the compact rail.
-  const rail: Rail = collapsed ? 'always' : 'tablet';
+  // The chart page needs the width, so it gets the compact rail too.
+  const wide = pathname === '/chart';
+  const compact = collapsed || wide;
+  const rail: Rail = compact ? 'always' : 'tablet';
 
   function toggle() {
     setCollapsed(!collapsed);
@@ -147,11 +156,11 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${collapsed ? 'w-18' : 'w-18 lg:w-64'}`}>
-        <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${collapsed ? '' : 'lg:justify-between lg:pl-4'}`}>
-          {!collapsed && <span className="hidden lg:inline"><Brand /></span>}
-          <span className="text-sm font-bold text-accent lg:hidden" aria-hidden>FC</span>
-          <button type="button" onClick={toggle} className={`hidden size-9 items-center justify-center rounded-md lg:flex ${idle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${compact ? 'w-18' : 'w-18 lg:w-64'}`}>
+        <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${compact ? '' : 'lg:justify-between lg:pl-4'}`}>
+          {!compact && <span className="hidden lg:inline"><Brand /></span>}
+          <span className={`text-sm font-bold text-accent ${compact ? '' : 'lg:hidden'}`} aria-hidden>FC</span>
+          <button type="button" onClick={toggle} className={`hidden size-9 items-center justify-center rounded-md ${wide ? '' : 'lg:flex'} ${idle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </button>
         </div>
@@ -168,15 +177,23 @@ export default function Layout() {
             <Items items={personal} rail={rail} />
           </nav>
           <div className="mt-auto grid gap-3">
-            {!collapsed && <div className="hidden lg:block"><Sessions /></div>}
+            {!compact && <div className="hidden lg:block"><Sessions /></div>}
             <AccountBlock rail={rail} />
           </div>
         </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <header className="flex h-14 items-center justify-center border-b border-line bg-bg-2 md:hidden"><Brand /></header>
-        <main key={pathname} className="mx-auto max-w-6xl p-4 pb-24 md:p-6"><Outlet /></main>
+        <header className="flex h-14 items-center justify-between gap-3 border-b border-line bg-bg-2 pl-4 pr-2 md:h-16 md:justify-end md:px-6">
+          <span className="md:hidden"><Brand /></span>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link to="/profile" aria-label="Your profile" className="hidden size-9 items-center justify-center rounded-full bg-accent-btn text-sm font-semibold text-on-accent md:flex">
+              {(profile?.full_name || profile?.email || '').charAt(0).toUpperCase()}
+            </Link>
+          </div>
+        </header>
+        <main key={pathname} className={`mx-auto p-4 pb-24 ${wide ? 'md:p-3' : 'max-w-7xl md:p-6'}`}><Outlet /></main>
       </div>
 
       <TabBar more={more} onMore={() => setMore(true)} />

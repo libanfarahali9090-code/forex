@@ -7,6 +7,11 @@ import { AuthProvider, AuthShell } from './features/auth';
 import './index.css';
 import { configured } from './lib/supabase';
 
+// Keeps the sign-in screen in the theme last used on this device.
+try {
+  if (localStorage.getItem('theme') === 'light') document.documentElement.dataset.theme = 'light';
+} catch { /* preference only */ }
+
 // Filters live in the URL, so URL updates must apply immediately (useTransitions={false}).
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

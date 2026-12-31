@@ -8,9 +8,12 @@ import { checkImage, TIMEFRAMES, type Kind } from '../journal/data';
 import { KINDS, ScreenshotFields } from '../journal/ScreenshotFields';
 import { HISTORY_RESULTS, SESSIONS, setScreenshot, type HistoryTrade, type Project } from './data';
 import { plainLink } from './shared';
+import TradeCalculator from './TradeCalculator';
 
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
+
+const NOTES = 'Reason for entry:\n\nHow the trade was managed:\n\nEmotions:\n\nMistakes:\n\nLesson:\n';
 
 function Editor({ project, trade }: { project: Project; trade: HistoryTrade | null }) {
   const profile = useAuth().profile!;
@@ -41,8 +44,19 @@ function Editor({ project, trade }: { project: Project; trade: HistoryTrade | nu
   const bind = (name: keyof typeof v) => ({
     name,
     value: v[name],
-    onChange: (e: { target: { value: string } }) => setV((old) => ({ ...old, [name]: e.target.value })),
+    onChange: (e: { target: { value: string } }) => update({ [name]: e.target.value }),
   });
+  // A change to the prices also sets the matching result. It can still be changed by hand.
+  function update(change: Partial<Record<keyof typeof v, string>>) {
+    setV((old) => {
+      const next = { ...old, ...change } as typeof old;
+      if ('entry' in change || 'stop' in change || 'exit' in change) {
+        const r = next.entry && next.stop && next.exit ? rMultiple(Number(next.entry), Number(next.stop), Number(next.exit)) : null;
+        if (r !== null) next.result = r > 0 ? 'win' : r < 0 ? 'loss' : 'breakeven';
+      }
+      return next;
+    });
+  }
   const priceProps = { type: 'number', step: '0.00001', min: '0.00001', max: '9999999', inputMode: 'decimal' as const };
   const suggested = v.entry && v.stop && v.exit ? rMultiple(Number(v.entry), Number(v.stop), Number(v.exit)) : null;
   const back = `/backtest/${project.id}`;
@@ -125,12 +139,19 @@ function Editor({ project, trade }: { project: Project; trade: HistoryTrade | nu
           <Select label="Followed rules?" {...bind('rules')}>
             <option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option>
           </Select>
+          <div className="flex flex-wrap gap-2 sm:col-span-2 lg:col-span-4">
+            <Button variant="secondary" disabled={!v.target} onClick={() => update({ exit: v.target })}>Exit at take profit</Button>
+            <Button variant="secondary" disabled={!v.stop} onClick={() => update({ exit: v.stop })}>Exit at stop loss</Button>
+            <Button variant="secondary" disabled={!v.entry} onClick={() => update({ exit: v.entry })}>Exit at entry</Button>
+            <Button variant="secondary" disabled={Boolean(v.comments)} onClick={() => update({ comments: NOTES })}>Add notes template</Button>
+          </div>
           <label className="grid gap-1.5 text-sm font-medium sm:col-span-2 lg:col-span-4">
             Comments
-            <textarea rows={4} maxLength={5000} {...bind('comments')} className="w-full rounded-md border border-line bg-bg-2 p-3 text-base font-normal md:text-sm" />
+            <textarea rows={v.comments.startsWith('Reason') ? 11 : 4} maxLength={5000} {...bind('comments')} className="w-full rounded-md border border-line bg-bg-2 p-3 text-base font-normal md:text-sm" />
           </label>
         </div>
       </Card>
+      <TradeCalculator instrument={project.instrument} direction={v.direction} entry={num(v.entry)} stop={num(v.stop)} target={num(v.target)} exit={num(v.exit)} />
       <ScreenshotFields has={(kind) => Boolean(saved?.[kind === 'before' ? 'before_path' : 'after_path'])}
         files={files} setFiles={setFiles} removed={removed} setRemoved={setRemoved} setError={setError} />
       <ErrorNote>{error}</ErrorNote>

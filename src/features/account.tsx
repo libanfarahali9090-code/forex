@@ -71,7 +71,7 @@ export function SettingsPage() {
       <div className="grid max-w-xl gap-4">
         <Card title="Preferences">
           <form onSubmit={submit} className="grid gap-4">
-            <Select label="Theme" name="theme" defaultValue={profile.theme}>
+            <Select key={profile.theme} label="Theme" name="theme" defaultValue={profile.theme}>
               <option value="dark">Dark</option>
               <option value="light">Light</option>
             </Select>

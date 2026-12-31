@@ -1,0 +1,318 @@
+import { ClipboardPaste, ImagePlus, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../components/ui';
+import { checkTrade, pipSize, rMultiple } from '../lib/stats';
+import { readChart } from '../lib/readChart';
+import { formatDate, supabase } from '../lib/supabase';
+import { useAuth } from './auth';
+import { analyse, fetchRows, SESSIONS, setScreenshot, type Analysis, type HistoryTrade, type Project } from './backtest/data';
+import { checkImage, TIMEFRAMES, type Kind } from './journal/data';
+
+type Data = { project: Project; analysis: Analysis; recent: HistoryTrade[] };
+type Images = Partial<Record<Kind, File>>;
+
+/** One image: paste from the clipboard with a click, or choose a file. */
+function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (file?: File) => void }) {
+  const toast = useToast();
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!file) return setUrl('');
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+
+  async function paste() {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) return onPick(new File([await item.getType(type)], 'pasted', { type }));
+      }
+      toast('No image copied yet');
+    } catch {
+      toast('Press Ctrl+V to paste');
+    }
+  }
+
+  const tile = 'flex h-20 flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line text-xs font-medium hover:border-accent';
+  if (url) {
+    return (
+      <div className="relative">
+        <img src={url} alt={label} className="h-24 w-full rounded-lg border border-line object-cover" />
+        <button type="button" onClick={() => onPick(undefined)} aria-label={`Remove ${label}`}
+          className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-md border border-line bg-card">
+          <X className="size-4" aria-hidden />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-2 gap-2" onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => { e.preventDefault(); onPick(e.dataTransfer.files[0]); }}>
+      <button type="button" onClick={paste} className={tile} aria-label={`Paste ${label}`}>
+        <ClipboardPaste className="size-5 text-accent" aria-hidden /> Paste image
+      </button>
+      <label className={`${tile} cursor-pointer focus-within:border-accent`}>
+        <ImagePlus className="size-5 text-accent" aria-hidden /> Choose file
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
+          onChange={(e) => onPick(e.target.files?.[0])} />
+      </label>
+    </div>
+  );
+}
+
+const blank = { entry: '', stop: '', exit: '', target: '', setup: '', comments: '', rules: '' };
+
+function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => void }) {
+  const owner = useAuth().profile!.id;
+  const toast = useToast();
+  const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: project.start_date, session: '', timeframe: '15M' });
+  const [images, setImages] = useState<Images>({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // Kept after a failed upload, so pressing Save again does not create a second record.
+  const [pending, setPending] = useState<HistoryTrade>();
+
+  const bind = (name: keyof typeof v) => ({
+    name,
+    value: v[name],
+    onChange: (e: { target: { value: string } }) => setV((old) => ({ ...old, [name]: e.target.value })),
+  });
+  const price = { type: 'number', step: '0.00001', min: '0.00001', max: '9999999', inputMode: 'decimal' as const, required: true };
+
+  // What happened when the prices were read from the entry image.
+  const [reading, setReading] = useState('');
+  const latest = useRef<File>(undefined);
+
+  function pick(kind: Kind, file?: File) {
+    const problem = file ? checkImage(file) : '';
+    setError(problem);
+    if (problem) return;
+    setImages((old) => ({ ...old, [kind]: file }));
+    if (kind === 'before') void fill(file);
+  }
+
+  async function fill(file?: File) {
+    latest.current = file;
+    if (!file) return setReading('');
+    setReading('Reading prices from the image…');
+    try {
+      const trade = await readChart(file, pipSize(project.instrument));
+      // A newer image was chosen while this one was being read.
+      if (latest.current !== file) return;
+      if (!trade) return setReading('Could not read the prices. Include both price labels of the position box, or type them.');
+      setV((old) => ({
+        ...old, direction: trade.direction, entry: trade.entry.toFixed(5), stop: trade.stop.toFixed(5),
+        target: trade.target.toFixed(5), date: trade.date || old.date,
+      }));
+      setReading(`Filled ${trade.direction}, entry, stop loss and take profit. Please check them.`);
+    } catch {
+      if (latest.current === file) setReading('Could not read the image. Type the prices instead.');
+    }
+  }
+
+  // Ctrl+V fills the entry image first, then the exit image.
+  useEffect(() => {
+    function paste(e: ClipboardEvent) {
+      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
+      if (!file) return;
+      e.preventDefault();
+      pick(images.before ? 'after' : 'before', file);
+    }
+    document.addEventListener('paste', paste);
+    return () => document.removeEventListener('paste', paste);
+  });
+
+  const r = v.entry && v.stop && v.exit ? rMultiple(Number(v.entry), Number(v.stop), Number(v.exit)) : null;
+  const pips = v.entry && v.exit
+    ? Math.round(((Number(v.exit) - Number(v.entry)) * (v.direction === 'buy' ? 1 : -1) / pipSize(project.instrument)) * 10) / 10
+    : null;
+  const result = r === null ? null : r > 0 ? 'win' : r < 0 ? 'loss' : 'breakeven';
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const target = v.target ? Number(v.target) : null;
+    const problem = (v.date < project.start_date || v.date > project.end_date
+      ? `The date must be between ${formatDate(project.start_date)} and ${formatDate(project.end_date)}.` : '')
+      || (result === null ? 'The stop loss cannot equal the entry price.' : '')
+      || checkTrade({ direction: v.direction, entry: Number(v.entry), stop: Number(v.stop), target, result: result!, r });
+    if (problem) return setError(problem);
+
+    setBusy(true);
+    setError('');
+    const row = {
+      project_id: project.id,
+      instrument: project.instrument,
+      historical_date: v.date,
+      session: v.session || null,
+      timeframe: v.timeframe,
+      direction: v.direction,
+      setup: v.setup.trim() || null,
+      entry_price: Number(v.entry),
+      stop_loss: Number(v.stop),
+      take_profit: target,
+      exit_price: Number(v.exit),
+      result: result!,
+      r_multiple: r,
+      rule_adherence: v.rules === '' ? null : v.rules === 'yes',
+      comments: v.comments.trim() || null,
+    };
+    const response = pending
+      ? await supabase.from('backtest_trades').update(row).eq('id', pending.id).select().single()
+      : await supabase.from('backtest_trades').insert(row).select().single();
+    if (response.error) {
+      setBusy(false);
+      return setError(response.error.message);
+    }
+    const record = response.data as HistoryTrade;
+    setPending(record);
+    try {
+      for (const kind of ['before', 'after'] as const) {
+        const file = images[kind];
+        if (!file) continue;
+        await setScreenshot(record, owner, kind, file);
+        setImages((old) => ({ ...old, [kind]: undefined }));
+      }
+    } catch {
+      const fresh = await supabase.from('backtest_trades').select('*').eq('id', record.id).single();
+      if (fresh.data) setPending(fresh.data as HistoryTrade);
+      setBusy(false);
+      onSaved();
+      return setError('The trade was saved, but an image did not upload. Press Save to try again.');
+    }
+    setPending(undefined);
+    setImages({});
+    setReading('');
+    // Keep the date, session and timeframe for the next trade.
+    setV((old) => ({ ...old, ...blank }));
+    setBusy(false);
+    toast('Trade saved');
+    onSaved();
+  }
+
+  const step = 'text-xs font-semibold tracking-wide text-muted uppercase';
+  return (
+    <form onSubmit={submit} className="grid gap-3">
+      <div className="grid grid-cols-2 gap-2" role="group" aria-label="Direction">
+        {(['buy', 'sell'] as const).map((d) => (
+          <button key={d} type="button" aria-pressed={v.direction === d} onClick={() => setV((old) => ({ ...old, direction: d }))}
+            className={`h-11 rounded-lg border text-sm font-bold uppercase ${v.direction !== d ? 'border-line text-muted' : d === 'buy' ? 'border-success bg-success/15 text-success' : 'border-danger bg-danger/15 text-danger'}`}>
+            {d}
+          </button>
+        ))}
+      </div>
+
+      <p className={step}>1. Entry</p>
+      <p className="text-xs text-muted">Draw the position box on the chart, capture it, then paste. The prices fill in.</p>
+      <Shot label="entry image" file={images.before} onPick={(f) => pick('before', f)} />
+      {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <Input label="Entry price" {...price} {...bind('entry')} />
+        <Input label="Stop loss" {...price} {...bind('stop')} />
+      </div>
+
+      <p className={step}>2. Exit</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" disabled={!v.target} onClick={() => setV((old) => ({ ...old, exit: old.target }))}>Hit take profit</Button>
+        <Button variant="secondary" disabled={!v.stop} onClick={() => setV((old) => ({ ...old, exit: old.stop }))}>Hit stop loss</Button>
+      </div>
+      <Input label="Exit price" {...price} {...bind('exit')} />
+      <Shot label="exit image" file={images.after} onPick={(f) => pick('after', f)} />
+
+      {result && (
+        <p className={`rounded-lg p-3 text-center text-lg font-bold ${result === 'win' ? 'bg-success/15 text-success' : result === 'loss' ? 'bg-danger/15 text-danger' : 'bg-muted/15'}`} aria-live="polite">
+          {result === 'win' ? 'Win' : result === 'loss' ? 'Loss' : 'Break-even'} {r}R · {pips} pips
+        </p>
+      )}
+
+      <details className="rounded-lg border border-line px-3">
+        <summary className="cursor-pointer py-2 text-sm font-medium">More details (optional)</summary>
+        <div className="grid gap-3 pb-3">
+          <Input label="Take profit" {...price} required={false} {...bind('target')} />
+          <Select label="Timeframe" {...bind('timeframe')}>{TIMEFRAMES.map((t) => <option key={t}>{t}</option>)}</Select>
+          <Select label="Session" {...bind('session')}><option value="">Not set</option>{SESSIONS.map((s) => <option key={s}>{s}</option>)}</Select>
+          <Input label="Setup" maxLength={120} {...bind('setup')} />
+          <Select label="Followed rules?" {...bind('rules')}><option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></Select>
+          <label className="grid gap-1.5 text-sm font-medium">
+            Notes
+            <textarea rows={3} maxLength={5000} {...bind('comments')} className="w-full rounded-md border border-line bg-bg-2 p-3 text-base font-normal md:text-sm" />
+          </label>
+        </div>
+      </details>
+
+      <Input label="Trade date on chart" type="date" required min={project.start_date} max={project.end_date} {...bind('date')} />
+
+      <div className="sticky bottom-0 grid gap-2 bg-card pt-1 pb-1">
+        <ErrorNote>{error}</ErrorNote>
+        <Button type="submit" busy={busy}>Save trade</Button>
+      </div>
+    </form>
+  );
+}
+
+/** Loads one project with its results and latest records, and reloads after a save. */
+export function useJournal(projectId?: string) {
+  const owner = useAuth().profile!.id;
+  const [data, setData] = useState<Data>();
+  const [failed, setFailed] = useState(false);
+
+  const reload = useCallback(async (isStale: () => boolean = () => false) => {
+    if (!projectId) return;
+    try {
+      const [project, rows, recent] = await Promise.all([
+        supabase.from('backtest_projects').select('*').eq('id', projectId).eq('owner_id', owner).single(),
+        fetchRows(owner, projectId),
+        supabase.from('backtest_trades').select('*').eq('project_id', projectId).eq('owner_id', owner)
+          .order('created_at', { ascending: false }).limit(5),
+      ]);
+      if (project.error || recent.error) throw project.error ?? recent.error;
+      if (isStale()) return;
+      setFailed(false);
+      setData({ project: project.data as Project, analysis: analyse(rows), recent: recent.data as HistoryTrade[] });
+    } catch {
+      if (!isStale()) setFailed(true);
+    }
+  }, [projectId, owner]);
+
+  useEffect(() => {
+    let stale = false;
+    void reload(() => stale);
+    return () => { stale = true; };
+  }, [reload]);
+
+  // Never show one project's data while another is loading.
+  return { data: data?.project.id === projectId ? data : undefined, failed, reload };
+}
+
+export function TradePanel({ journal }: { journal: ReturnType<typeof useJournal> }) {
+  const { data, failed, reload } = journal;
+  if (failed) return <ErrorNote>Could not load this project.</ErrorNote>;
+  if (!data) return <Spinner />;
+  return <QuickTrade key={data.project.id} project={data.project} onSaved={() => void reload()} />;
+}
+
+export function Results({ journal: { data } }: { journal: ReturnType<typeof useJournal> }) {
+  if (!data) return null;
+  const { analysis: a, recent, project } = data;
+  return (
+    <div className="rounded-xl border border-line bg-card p-4 shadow-card">
+      <p className="text-sm font-semibold">
+        {a.total} trades · {a.winRate ?? '—'}{a.winRate !== null && '%'} win rate · {a.netR}R net
+      </p>
+      <ul className="mt-2 divide-y divide-line">
+        {recent.map((t) => (
+          <li key={t.id}>
+            <Link to={`/backtest/${project.id}/trades/${t.id}`} target="_blank" className="flex justify-between gap-3 py-3 text-sm">
+              <span>
+                <span className={`font-medium uppercase ${t.direction === 'buy' ? 'text-success' : 'text-danger'}`}>{t.direction}</span>
+                <span className="text-muted"> · {formatDate(t.historical_date)}</span>
+              </span>
+              <span className="tabular-nums">{t.r_multiple === null ? '—' : `${t.r_multiple}R`}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
