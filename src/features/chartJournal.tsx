@@ -243,7 +243,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
       <Input label="Trade date on chart" type="date" required min={project.start_date} max={project.end_date} {...bind('date')} />
 
-      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] grid gap-2 bg-card pt-1 pb-1 md:bottom-0 lg:-bottom-3 lg:pb-3">
+      <div className="sticky bottom-[calc(4.5rem+max(0.5rem,env(safe-area-inset-bottom)))] grid gap-2 bg-card pt-1 pb-1 md:bottom-0 lg:-bottom-3 lg:pb-3">
         <ErrorNote>{error}</ErrorNote>
         <Button type="submit" busy={busy}>Save trade</Button>
       </div>
