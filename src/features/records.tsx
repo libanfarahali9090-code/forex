@@ -125,17 +125,17 @@ export function RecordList({ rows }: { rows: RecordRow[] }) {
 }
 
 /** Small cumulative R line for a project, starting from zero. */
-export function Sparkline({ rows }: { rows: StatRow[] }) {
+export function Sparkline({ rows, className = 'h-8 w-24' }: { rows: StatRow[]; className?: string }) {
   const values = [0, ...cumulativeR(rows).map((p) => p.value)];
-  if (values.length < 2) return <span className="block h-8 w-24 text-center text-xs leading-8 text-muted">No curve</span>;
+  if (values.length < 2) return <span className={`flex items-center justify-center text-xs text-muted ${className}`}>No curve yet</span>;
   const min = Math.min(...values);
   const span = Math.max(...values) - min || 1;
   const y = (v: number) => 30 - ((v - min) / span) * 28;
   const points = values.map((v, i) => `${(i / (values.length - 1)) * 96},${y(v)}`).join(' ');
   return (
-    <svg viewBox="0 0 96 32" className={`h-8 w-24 ${values.at(-1)! < 0 ? 'text-danger' : 'text-success'}`} aria-hidden>
+    <svg viewBox="0 0 96 32" preserveAspectRatio="none" className={`${className} ${values.at(-1)! < 0 ? 'text-danger' : 'text-success'}`} aria-hidden>
       <line x1="0" x2="96" y1={y(0)} y2={y(0)} className="stroke-line" strokeDasharray="3 3" />
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" />
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }

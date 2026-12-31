@@ -7,7 +7,7 @@ const PAGE = 25;
 const ENTITIES: Record<string, string> = {
   trades: 'Journal record', backtest_projects: 'Backtest project', backtest_trades: 'Historical record', market_analyses: 'Market analysis',
   news_events: 'News event', books: 'Book upload', journal_entries: 'Personal journal entry', goals: 'Goal',
-  shared_resources: 'Shared resource', categories: 'Category', profiles: 'Trader account',
+  shared_resources: 'Shared resource', categories: 'Category', prop_firms: 'Prop firm rules', profiles: 'Trader account',
 };
 const ACTIONS: Record<string, string> = { insert: 'Created', update: 'Updated', delete: 'Deleted', admin_update: 'Changed by admin' };
 

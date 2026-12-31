@@ -1,11 +1,13 @@
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, NotebookPen, Plus, Scale, Target, TrendingDown, TrendingUp } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Button, Card, Empty, ErrorNote, Modal, Spinner, useToast } from '../../components/ui';
+import Donut from '../../components/Donut';
+import { Button, Card, Empty, ErrorNote, Modal, Spinner, StatTile, useToast } from '../../components/ui';
 import { cumulativeR } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
-import { RecordList, Summary } from '../records';
+import { RecordList } from '../records';
+import { ChallengeCard } from './prop';
 import { analyse, deleteProject, fetchRows, type HistoryTrade, type Project, type Row } from './data';
 import { plainLink, primaryLink, StatusChip } from './shared';
 
@@ -69,6 +71,10 @@ export default function ProjectPage() {
   if (data === undefined) return error ? <ErrorNote>{error}</ErrorNote> : <Spinner />;
   if (data === null) return <Empty>Project not found. <Link to="/backtest" className="text-accent">Back to the laboratory</Link></Empty>;
   const { project } = data;
+  const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
+  const figures: [string, string][] = [
+    ['Profit factor', show(analysis.profitFactor)], ['Expectancy', show(analysis.averageR, 'R')], ['Max drawdown', `${analysis.maxDrawdown}R`],
+  ];
 
   return (
     <>
@@ -90,11 +96,32 @@ export default function ProjectPage() {
       </div>
       <ErrorNote>{error}</ErrorNote>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-        <Summary figures={analysis} />
-        <Card title="Cumulative R">
-          {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
-            : <Empty>Add records to see the curve.</Empty>}
-        </Card>
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <StatTile label="Historical records" value={analysis.total} icon={NotebookPen} />
+          <StatTile label="Win rate" value={show(analysis.winRate, '%')} icon={Target} tone="info" />
+          <StatTile label="Average R" value={show(analysis.averageR, 'R')} icon={Scale} tone="warn" />
+          <StatTile label="Net R" value={`${analysis.netR}R`} icon={analysis.netR < 0 ? TrendingDown : TrendingUp} tone={analysis.netR < 0 ? 'danger' : 'success'} />
+        </div>
+        <ChallengeCard owner={profile.id} projectId={project.id} firmId={project.prop_firm_id ?? null} rows={data.rows}
+          onChange={(prop_firm_id) => setData({ ...data, project: { ...project, prop_firm_id } })} />
+        <div className="grid gap-4 xl:grid-cols-3">
+          <Card title="Outcomes">
+            <Donut caption="records" slices={[
+              { label: 'Wins', value: analysis.wins, color: 'var(--success)' },
+              { label: 'Losses', value: analysis.losses, color: 'var(--danger)' },
+              { label: 'Break-even', value: analysis.breakeven, color: 'var(--warn)' },
+            ]} />
+            <dl className="mt-4 divide-y divide-line border-t border-line text-sm">
+              {figures.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-3 py-2"><dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>
+              ))}
+            </dl>
+          </Card>
+          <Card title="Cumulative R" className="xl:col-span-2">
+            {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
+              : <Empty>Add records to see the curve.</Empty>}
+          </Card>
+        </div>
         <section aria-label="Historical records">
           <h2 className="mb-2 text-sm font-semibold">Historical records</h2>
           {!list ? <Spinner /> : analysis.total === 0 ? <Card><Empty>No historical records yet.</Empty></Card> : (

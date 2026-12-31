@@ -66,6 +66,10 @@ Run on the latest interface. Same local services. 116 browser checks, 17 unit te
 
 Not covered by these runs: the backtest chart page and reading prices from screenshots.
 
+## Prop firm rules and backtest screens, 31 Dec 2026
+
+124 browser checks, 26 unit tests and the database permission tests passed. Covers templates, editing and validating rules, passing and failing challenges, daily and trailing limits, privacy of rule sets and the phone layout.
+
 ## Not yet verified
 
 - A hosted Supabase project and a Vercel deployment
