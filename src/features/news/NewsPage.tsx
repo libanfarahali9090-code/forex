@@ -1,3 +1,4 @@
+import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MonthCalendar, Pager, primaryLink, searchTerm, useQuery } from '../../components/research';
@@ -9,6 +10,32 @@ import { Tabs } from '../records';
 import { CURRENCIES, evidence, type NewsEvent } from './data';
 
 const PAGE = 15;
+
+// Myfxbook's published news widget. This app cannot read anything from it.
+const NEWS_WIDGET = 'https://widget.mfbcdn.net/widget/news.html';
+const SOURCES = [
+  ['Forex Factory calendar', 'https://www.forexfactory.com/calendar'],
+  ['Myfxbook calendar', 'https://www.myfxbook.com/forex-economic-calendar'],
+];
+
+function LiveNews() {
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap gap-2">
+        {SOURCES.map(([name, url]) => (
+          <a key={url} href={url} target="_blank" rel="noopener noreferrer"
+            className="inline-flex h-11 items-center gap-2 rounded-md border border-line bg-card px-3 text-sm font-medium hover:border-accent md:h-9">
+            {name} <ExternalLink className="size-4" aria-hidden />
+          </a>
+        ))}
+      </div>
+      <iframe src={NEWS_WIDGET} title="Live forex news from Myfxbook" loading="lazy"
+        sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        className="h-[70dvh] min-h-96 w-full rounded-xl border border-line bg-white shadow-card" />
+      <p className="text-xs text-muted">Live news by Myfxbook.com, for information only. If it stays blank, use the buttons above.</p>
+    </div>
+  );
+}
 
 export function EventList({ events }: { events: NewsEvent[] }) {
   return (
@@ -43,6 +70,8 @@ export function EventList({ events }: { events: NewsEvent[] }) {
 export default function NewsPage() {
   const profile = useAuth().profile!;
   const { get, set, key } = useQuery();
+  // A plain visit shows the live feed. Links that carry filters open the events list.
+  const live = key === '' || get('tab') === 'live';
   const view = get('view') === 'calendar' ? 'calendar' : 'list';
   const today = todayIn(profile.timezone);
   const month = get('month') || today.slice(0, 7);
@@ -95,7 +124,10 @@ export default function NewsPage() {
   return (
     <>
       <PageHeader title="News & Economic Calendar" action={<Link to="/news/new" className={primaryLink}>Add event</Link>} />
-      <p className="-mt-3 mb-3 text-xs text-muted">Events are entered by hand. There is no live news feed.</p>
+      <div className="mb-3"><Tabs label="Section" value={live ? 'live' : 'events'} options={[['live', 'Live news'], ['events', 'My events']]} onChange={(v) => set({ tab: v })} /></div>
+      {live ? <LiveNews /> : (
+      <>
+      <p className="mb-3 text-xs text-muted">Events in this list are entered by hand.</p>
       <div className="mb-3"><Tabs label="View" value={view} options={[['list', 'List'], ['calendar', 'Calendar']]} onChange={(v) => set({ view: v === 'list' ? '' : v, day: '' })} /></div>
       <Card className="mb-4">
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -136,6 +168,8 @@ export default function NewsPage() {
             {view === 'list' && <Pager page={page} size={PAGE} total={data.total} onPage={(p) => set({ page: String(p) })} />}
           </Card>
         </div>
+      )}
+      </>
       )}
     </>
   );
