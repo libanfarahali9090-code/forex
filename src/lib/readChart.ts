@@ -1,4 +1,4 @@
-import { parseChartText } from './chartText';
+import { parseChartText, runningExit } from './chartText';
 
 /**
  * Small coloured text on a chart reads far better enlarged and as dark text on white. One capture can hold a
@@ -50,7 +50,8 @@ export async function readChart(file: Blob, pip: number) {
   try {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
     const { data } = await worker.recognize(await prepare(file));
-    return parseChartText(data.text, pip);
+    const trade = parseChartText(data.text, pip);
+    return trade && { ...trade, exit: runningExit(data.text, trade) };
   } finally {
     await worker.terminate();
   }

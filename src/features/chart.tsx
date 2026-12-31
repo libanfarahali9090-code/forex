@@ -2,6 +2,7 @@ import { ExternalLink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorNote } from '../components/ui';
+import { stopCapture } from '../lib/capture';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import { primaryLink } from './backtest/shared';
@@ -24,6 +25,8 @@ export default function ChartPage() {
   }, [owner]);
 
   const journal = useJournal(project);
+  // Screen sharing ends when the person leaves this page.
+  useEffect(() => stopCapture, []);
   const outline = 'inline-flex h-11 items-center gap-2 rounded-md border border-line bg-card px-3 text-sm font-medium md:h-9';
   return (
     <>
