@@ -141,7 +141,10 @@ export default function Layout() {
   const { profile } = useAuth();
   const { pathname } = useLocation();
   // Tablets always get the compact rail.
-  const rail: Rail = collapsed ? 'always' : 'tablet';
+  // The chart page needs the width, so it gets the compact rail too.
+  const wide = pathname === '/chart';
+  const compact = collapsed || wide;
+  const rail: Rail = compact ? 'always' : 'tablet';
 
   function toggle() {
     setCollapsed(!collapsed);
@@ -150,11 +153,11 @@ export default function Layout() {
 
   return (
     <div className="flex min-h-dvh">
-      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${collapsed ? 'w-18' : 'w-18 lg:w-64'}`}>
-        <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${collapsed ? '' : 'lg:justify-between lg:pl-4'}`}>
-          {!collapsed && <span className="hidden lg:inline"><Brand /></span>}
-          <span className="text-sm font-bold text-accent lg:hidden" aria-hidden>FC</span>
-          <button type="button" onClick={toggle} className={`hidden size-9 items-center justify-center rounded-md lg:flex ${idle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+      <aside className={`sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-line bg-bg-2 md:flex ${compact ? 'w-18' : 'w-18 lg:w-64'}`}>
+        <div className={`flex h-16 shrink-0 items-center justify-center px-3 ${compact ? '' : 'lg:justify-between lg:pl-4'}`}>
+          {!compact && <span className="hidden lg:inline"><Brand /></span>}
+          <span className={`text-sm font-bold text-accent ${compact ? '' : 'lg:hidden'}`} aria-hidden>FC</span>
+          <button type="button" onClick={toggle} className={`hidden size-9 items-center justify-center rounded-md ${wide ? '' : 'lg:flex'} ${idle}`} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
             {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
           </button>
         </div>
@@ -169,7 +172,7 @@ export default function Layout() {
             <Items items={research} rail={rail} />
           </nav>
           <div className="mt-auto grid gap-3">
-            {!collapsed && <div className="hidden lg:block"><Sessions /></div>}
+            {!compact && <div className="hidden lg:block"><Sessions /></div>}
             <AccountBlock rail={rail} />
           </div>
         </div>
@@ -185,7 +188,7 @@ export default function Layout() {
             </Link>
           </div>
         </header>
-        <main key={pathname} className="mx-auto max-w-7xl p-4 pb-24 md:p-6"><Outlet /></main>
+        <main key={pathname} className={`mx-auto p-4 pb-24 ${wide ? 'md:p-3' : 'max-w-7xl md:p-6'}`}><Outlet /></main>
       </div>
 
       <TabBar more={more} onMore={() => setMore(true)} />
