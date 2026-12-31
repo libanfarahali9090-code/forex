@@ -1,4 +1,4 @@
-import { ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
+import { ChartCandlestick, ChartLine, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, PanelLeftClose, PanelLeftOpen, Plus, Settings, User, Users, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
@@ -12,6 +12,7 @@ const workspace = [
   { to: '/backtest', label: 'Backtesting', icon: FlaskConical },
 ];
 const research = [
+  { to: '/chart', label: 'Chart', icon: ChartLine },
   { to: '/news', label: 'News', icon: Newspaper },
   { to: '/analysis', label: 'Analysis', icon: ChartCandlestick },
 ];

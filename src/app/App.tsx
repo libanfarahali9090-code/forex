@@ -13,6 +13,7 @@ import HistoryTradePage from '../features/backtest/HistoryTradePage';
 import LabPage from '../features/backtest/LabPage';
 import ProjectFormPage from '../features/backtest/ProjectForm';
 import ProjectPage from '../features/backtest/ProjectPage';
+import ChartPage from '../features/chart';
 import { ProfilePage, SettingsPage } from '../features/account';
 import { AuthShell, ForgotPasswordPage, LoginPage, ResetPasswordPage, useAuth } from '../features/auth';
 import Dashboard from '../features/dashboard';
@@ -72,6 +73,7 @@ export default function App() {
         <Route path="backtest/:id/trades/new" element={<HistoryTradeFormPage />} />
         <Route path="backtest/:id/trades/:tradeId" element={<HistoryTradePage />} />
         <Route path="backtest/:id/trades/:tradeId/edit" element={<HistoryTradeFormPage />} />
+        <Route path="chart" element={<ChartPage />} />
         <Route path="news" element={<NewsPage />} />
         <Route path="news/new" element={<EventFormPage />} />
         <Route path="news/:id" element={<EventPage />} />
