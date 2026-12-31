@@ -38,3 +38,18 @@ export function parseChartText(text: string, pip: number): ChartTrade | null {
   }
   return null;
 }
+
+/**
+ * Where price is now, from the "Running" profit or loss of the position box. Its size compared with the
+ * amount at risk gives the result in R.
+ */
+export function runningExit(text: string, trade: ChartTrade): number | null {
+  const risk = text.match(/[-–—]\s*\$\s*([\d,]+\.\d{2})/);
+  const running = text.match(/running\s*([-–—+])\s*\$\s*([\d,]+\.\d{2})/i);
+  if (!risk || !running) return null;
+  const amount = (s: string) => Number(s.replaceAll(',', ''));
+  if (!amount(risk[1])) return null;
+  const r = ((running[1] === '+' ? 1 : -1) * amount(running[2])) / amount(risk[1]);
+  const exit = trade.entry + (trade.direction === 'buy' ? 1 : -1) * r * Math.abs(trade.entry - trade.stop);
+  return Number(exit.toFixed(5));
+}

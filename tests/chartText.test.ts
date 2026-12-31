@@ -23,3 +23,12 @@ test('reads a label split over two lines', () => {
   assert.equal(trade?.entry, 1.07028);
   assert.equal(trade?.direction, 'sell');
 });
+
+test('works out the current price from the running profit', async () => {
+  const { runningExit } = await import('../src/lib/chartText.ts');
+  const text = '-$99.90 1.06264 7.4 pips\n1.35 lots 1:4.64\nRunning +$394.88\n+$463.05 1.05847 34.3 pips';
+  const trade = parseChartText(text, 0.0001)!;
+  assert.equal(trade.entry, 1.0619);
+  assert.equal(runningExit(text, trade), 1.05897);
+  assert.equal(runningExit('-$99.90 only', trade), null);
+});
