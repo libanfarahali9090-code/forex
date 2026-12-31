@@ -5,6 +5,7 @@ import { ErrorNote, PageHeader, Select } from '../components/ui';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import { primaryLink } from './backtest/shared';
+import ChartJournal from './chartJournal';
 
 // A third-party site shown in a frame. This app cannot read anything from it.
 const CHART_URL = 'https://www.globalchartsview.com/app/';
@@ -40,10 +41,9 @@ export default function ChartPage() {
                   {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </Select>
               </div>
-              {/* New tabs keep the chart and its replay position where they are. */}
-              <Link to={`/backtest/${project}/trades/new`} target="_blank" className={`${primaryLink} gap-2`}>
+              <a href="#journal" className={`${primaryLink} gap-2`}>
                 <Plus className="size-4" aria-hidden /> Record trade
-              </Link>
+              </a>
               <Link to={`/backtest/${project}`} target="_blank" className={outline}>View analysis</Link>
             </>
           ) : (
@@ -58,8 +58,9 @@ export default function ChartPage() {
         className="h-[75dvh] min-h-96 w-full rounded-xl border border-line bg-card shadow-card"
       />
       <p className="mt-2 text-xs text-muted">
-        Chart provided by Global Charts View. If it stays blank, open it in a new tab. Trades placed on it are not saved here; use Record trade.
+        Chart provided by Global Charts View. If it stays blank, open it in a new tab. Trades placed on it are not saved here; record them below.
       </p>
+      <div id="journal">{project && <ChartJournal key={project} projectId={project} />}</div>
     </>
   );
 }

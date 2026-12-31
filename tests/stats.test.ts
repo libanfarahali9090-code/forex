@@ -66,3 +66,13 @@ test('grouping by period', () => {
   const groups = groupRows(['2025-07-01', '2024-01-01', '2025-08-01'], (d) => periodKey(d, 'year'));
   assert.deepEqual(groups.map(([k, v]) => [k, v.length]), [['2024', 1], ['2025', 2]]);
 });
+
+test('pip size and lot size', async () => {
+  const { lotSize, pipSize } = await import('../src/lib/stats.ts');
+  assert.equal(pipSize('EURUSD'), 0.0001);
+  assert.equal(pipSize('USDJPY'), 0.01);
+  assert.equal(lotSize('EURUSD', 1.1, 1.098, 100), 0.5);
+  assert.equal(lotSize('USDJPY', 150.3, 150, 200), 1);
+  assert.equal(lotSize('EURGBP', 0.85, 0.848, 100), null);
+  assert.equal(lotSize('EURUSD', 1.1, 1.1, 100), null);
+});
