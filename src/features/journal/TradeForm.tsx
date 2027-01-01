@@ -5,7 +5,7 @@ import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, use
 import { readChart, stopReader, warmReader } from '../../lib/readChart';
 import { checkTrade, pipSize, rMultiple, todayIn, type Outcome } from '../../lib/stats';
 import { alignment, describe, SCENARIOS } from '../../lib/strategy';
-import { supabase } from '../../lib/supabase';
+import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import {
   checkImage, INSTRUMENTS, MISTAKES, removeAttachments, RESULTS, saveScreenshot, TIMEFRAMES,
@@ -98,12 +98,14 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       if (latest.current[kind] !== file) return;
       if (!read) return setReading('Could not read the prices. Show the red stop loss label in the picture, or type them.');
       if (kind === 'before') {
-        // Never over something already typed.
-        setV((old) => (old.entry || old.stop ? old : {
+        // A saved trade keeps its prices. On a new one the latest picture wins, as on the chart.
+        if (trade) return setReading('This trade already has its prices, so they were not changed.');
+        setV((old) => ({
           ...old, direction: read.direction, entry: read.entry.toFixed(5), stop: read.stop.toFixed(5),
-          target: old.target || (read.target?.toFixed(5) ?? ''), trade_date: read.date || old.trade_date,
+          target: read.target?.toFixed(5) ?? '', trade_date: read.date || old.trade_date,
         }));
-        return setReading('Prices filled from the before image. Please check them.');
+        return setReading(read.date ? `Filled the prices and the date, ${formatDate(read.date)}. Please check them.`
+          : 'Filled the prices. No date was found in the picture, so check the date.');
       }
       const exit = read.exit?.toFixed(5);
       if (!exit) return setReading('No exit price found in the after image. Type it instead.');
