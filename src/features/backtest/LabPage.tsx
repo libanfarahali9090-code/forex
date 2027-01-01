@@ -1,10 +1,11 @@
-import { NotebookPen, Plus, Scale, ShieldCheck, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { Plus, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, Empty, ErrorNote, Select, Spinner, StatTile } from '../../components/ui';
+import { Button, Card, Empty, ErrorNote, Select, Spinner } from '../../components/ui';
 import { simulate } from '../../lib/propfirm';
-import { groupRows, periodKey, type Grouping } from '../../lib/stats';
+import { computeStats, groupRows, periodKey, type Grouping } from '../../lib/stats';
 import { formatDate } from '../../lib/supabase';
+import { ResultsCard } from '../../components/tradeViews';
 import { useAuth } from '../auth';
 import { Sparkline, Tabs, tone } from '../records';
 import { useFirms, VerdictChip } from './prop';
@@ -16,16 +17,7 @@ const MAX_COMPARE = 4;
 const monthTitle = (key: string) => `${MONTHS[Number(key.slice(5)) - 1].slice(0, 3)} ${key.slice(0, 4)}`;
 
 function Overview({ rows }: { rows: Row[] }) {
-  const a = analyse(rows);
-  const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
-  return (
-    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-      <StatTile label="Historical records" value={a.total} icon={NotebookPen} />
-      <StatTile label="Win rate" value={show(a.winRate, '%')} icon={Target} tone="info" />
-      <StatTile label="Profit factor" value={show(a.profitFactor)} icon={Scale} tone="warn" />
-      <StatTile label="Net R" value={`${a.netR}R`} icon={a.netR < 0 ? TrendingDown : TrendingUp} tone={a.netR < 0 ? 'danger' : 'success'} />
-    </div>
-  );
+  return <ResultsCard stats={computeStats(rows)} rows={rows} noun="record" />;
 }
 
 function Reports({ projects, rows }: { projects: Project[]; rows: Row[] }) {
