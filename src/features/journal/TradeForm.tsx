@@ -104,8 +104,10 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
           ...old, direction: read.direction, entry: read.entry.toFixed(5), stop: read.stop.toFixed(5),
           target: read.target?.toFixed(5) ?? '', trade_date: read.date || old.trade_date,
         }));
-        return setReading(read.date ? `Filled the prices and the date, ${formatDate(read.date)}. Please check them.`
-          : 'Filled the prices. No date was found in the picture, so check the date.');
+        const dated = read.date ? ` Date: ${formatDate(read.date)}.` : ' No date was found in the picture, so check the date.';
+        return setReading(read.target === null
+          ? `Only the stop label could be read. Check BUY or SELL and the entry price.${dated}`
+          : `Filled the prices. Please check them.${dated}`);
       }
       const exit = read.exit?.toFixed(5);
       if (!exit) return setReading('No exit price found in the after image. Type it instead.');
