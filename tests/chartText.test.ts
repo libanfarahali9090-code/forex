@@ -55,3 +55,23 @@ test('reads the stop label when a side scale price falls in the middle of it', a
   const { parseStopLabel } = await import('../src/lib/chartText.ts');
   assert.equal(parseStopLabel('-$99.52 1.64068\n\n1.64100\n\n31.8 pips', 0.0001, 'sell')?.entry, 1.6375);
 });
+
+test('reads gold prices written with a thousands comma', () => {
+  const trade = parseChartText('-$100.00 2,662.50 125 pips\n+$300.00 2,612.50 375 pips', 0.1);
+  assert.equal(trade?.entry, 2650);
+  assert.equal(trade?.stop, 2662.5);
+});
+
+test('puts back decimal points lost from the take profit label', () => {
+  const trade = parseChartText('-$98.82 1.07150 12.2 pips\n+$312 66 106642 386 pips', 0.0001);
+  assert.deepEqual([trade?.direction, trade?.entry, trade?.stop, trade?.target], ['sell', 1.07028, 1.0715, 1.06642]);
+});
+
+test('does not guess when the repaired labels disagree', () => {
+  assert.equal(parseChartText('-$98.82 1.07150 12.2 pips\n+$312 66 106642 586 pips', 0.0001), null);
+});
+
+test('reads a date whose year mark was read as a double quote', async () => {
+  const { findDate } = await import('../src/lib/chartText.ts');
+  assert.equal(findDate('Tue 22 Dec "26 19:45'), '2026-12-22');
+});

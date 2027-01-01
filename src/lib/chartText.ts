@@ -4,6 +4,9 @@ export type ChartTrade = { direction: 'buy' | 'sell'; entry: number; stop: numbe
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
+/** "2,662.50" is written as "2662.50", or only the digits after the comma would be read. */
+const ungroup = (text: string) => text.replace(/(\d),(?=\d{3}\.\d)/g, '$1');
+
 /**
  * The date written in the picture, as YYYY-MM-DD. Only dates with a year count. If the picture holds two
  * different dates there is no telling which is the trade's, so none is used.
@@ -16,7 +19,7 @@ export function findDate(text: string): string {
     if (!Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso)) found.add(iso);
   };
   // 14 Jan '25 or 14 Jan 2025
-  for (const [, day, month, short, long] of text.matchAll(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*(?:['’‘`´]\s?(\d{2})|(20\d{2}))\b/gi)) {
+  for (const [, day, month, short, long] of text.matchAll(/\b(\d{1,2})\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s*(?:['’‘`´"“”]\s?(\d{2})|(20\d{2}))\b/gi)) {
     add(short ?? long, MONTHS.indexOf(month.toLowerCase()) + 1, day);
   }
   for (const [, year, month, day] of text.matchAll(/\b(20\d{2})-(\d{2})-(\d{2})\b/g)) add(year, Number(month), day);
@@ -36,7 +39,7 @@ export function parseChartText(text: string, pip: number): ChartTrade | null {
   const labels: Label[] = [];
   // The price and its pips can be read as one line or two.
   const label = /(?:([-–—+])\s*\$[\d.,]+\s+)?(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi;
-  for (const [, sign, price, pips] of text.matchAll(label)) {
+  for (const [, sign, price, pips] of ungroup(text).matchAll(label)) {
     labels.push({ price: number(price), pips: number(pips), sign: !sign ? '' : sign === '+' ? '+' : '-' });
   }
   for (const a of labels) {
@@ -53,6 +56,36 @@ export function parseChartText(text: string, pip: number): ChartTrade | null {
         entry: Number(((fromTop + fromBottom) / 2).toFixed(5)),
         stop: stopOnTop ? a.price : b.price,
         target: stopOnTop ? b.price : a.price,
+        date: findDate(text),
+      };
+    }
+  }
+  return repairTarget(ungroup(text), pip);
+}
+
+/**
+ * Small writing can lose its decimal points, most often on the take profit label. With a clear stop label the
+ * points can be put back, and are only accepted if both labels then give the same entry.
+ */
+function repairTarget(text: string, pip: number): ChartTrade | null {
+  const stops = [...text.matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6})[.,](\d{2,5})\s+(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi)];
+  if (stops.length !== 1) return null;
+  const [, whole, decimals, away] = stops[0];
+  const stop = number(`${whole}.${decimals}`);
+  for (const [, digits, distance] of text.matchAll(/\+.*?\b(\d{1,6}[.,]?\d{2,5})\s+(\d{1,4}(?:[., ]?\d)?)\s*p[il1|]ps/gi)) {
+    const bare = digits.replace(/[.,]/, '');
+    if (bare.length !== whole.length + decimals.length) continue;
+    const target = number(`${bare.slice(0, whole.length)}.${bare.slice(whole.length)}`);
+    const pips = number(distance.replace(' ', '.'));
+    const side = target < stop ? -1 : 1; // +1 when the take profit is above the stop: a buy.
+    const entry = stop + side * number(away) * pip;
+    for (const reward of [pips, pips / 10]) {
+      if (Math.abs(target - side * reward * pip - entry) > pip * 0.6) continue;
+      return {
+        direction: side === 1 ? 'buy' : 'sell',
+        entry: Number(((entry + target - side * reward * pip) / 2).toFixed(5)),
+        stop,
+        target,
         date: findDate(text),
       };
     }
@@ -82,7 +115,7 @@ export type StopLabel = { entry: number; stop: number; date: string };
  * entry is on. The minus sign is required, so a take profit label is never taken for the stop.
  */
 export function parseStopLabel(text: string, pip: number, direction: 'buy' | 'sell'): StopLabel | null {
-  const found = [...text.matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi)];
+  const found = [...ungroup(text).matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi)];
   if (found.length !== 1) return null;
   const stop = number(found[0][1]);
   const entry = stop + (direction === 'buy' ? 1 : -1) * number(found[0][2]) * pip;
