@@ -1,14 +1,28 @@
 // Admin dashboard additions: research contributions and each trader's journal summary.
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Card, Empty, ErrorNote, Spinner } from '../../components/ui';
+import { Panel } from '../../components/dashboardParts';
+import { signed } from '../../components/tradeViews';
+import { Empty, ErrorNote, Spinner } from '../../components/ui';
+import { tone } from '../records';
 import { computeStats, type StatRow } from '../../lib/stats';
 import { supabase } from '../../lib/supabase';
 
 type Person = { id: string; full_name: string; email: string };
 const head = { count: 'exact', head: true } as const;
 
-export default function AdminSummaries() {
+function Counts({ list }: { list: [string, number][] }) {
+  return (
+    <dl className="-my-2 divide-y divide-line text-sm">
+      {list.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-3 py-2.5">
+          <dt className="text-muted">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export default function AdminSummaries({ records }: { records: [string, number][] }) {
   const [data, setData] = useState<{ research: [string, number][]; people: (Person & ReturnType<typeof computeStats>)[] }>();
   const [failed, setFailed] = useState(false);
 
@@ -31,47 +45,40 @@ export default function AdminSummaries() {
       }
       setData({
         research: [['Shared market analyses', counts[0].count ?? 0], ['Shared news events', counts[1].count ?? 0], ['Shared books', counts[2].count ?? 0]],
-        people: (people.data as Person[]).map((p) => ({ ...p, ...computeStats(rows.filter((r) => r.owner_id === p.id)) })),
+        people: (people.data as Person[]).map((p) => ({ ...p, ...computeStats(rows.filter((r) => r.owner_id === p.id)) }))
+          .sort((a, b) => b.netR - a.netR),
       });
     }
     load().catch(() => setFailed(true));
   }, []);
 
-  if (failed) return <ErrorNote>Could not load trader summaries.</ErrorNote>;
-  if (!data) return <Spinner />;
   return (
-    <div className="grid gap-4 xl:grid-cols-3">
-      <Card title="Research contributions">
-        <dl className="divide-y divide-line text-sm">
-          {data.research.map(([label, value]) => (
-            <div key={label} className="flex justify-between gap-3 py-3">
-              <dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </Card>
-      <Card title="Trader journal performance" className="xl:col-span-2">
-        {data.people.length === 0 ? <Empty>No traders yet.</Empty> : (
-          <div className="max-h-80 overflow-auto" tabIndex={0} role="region" aria-label="Trader journal performance">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-3">
+      <Panel title="Trader performance" note="Journal records, best net R first" link={{ to: '/reports', label: 'Full reports' }} className="xl:col-span-2">
+        {failed ? <ErrorNote>Could not load trader summaries.</ErrorNote> : !data ? <Spinner /> : data.people.length === 0 ? <Empty>No traders yet.</Empty> : (
+          <div className="max-h-80 overflow-auto" tabIndex={0} role="region" aria-label="Trader performance table">
             <table className="w-full text-sm">
-              <thead className="border-b border-line text-left text-xs text-muted">
-                <tr>{['Trader', 'Records', 'Win rate', 'Net R'].map((h) => <th key={h} scope="col" className="py-2 pr-3 font-medium">{h}</th>)}</tr>
+              <thead className="sticky top-0 border-b border-line bg-card text-left text-xs text-muted">
+                <tr>{['Trader', 'Records', 'Win rate', 'Net R'].map((h, i) => <th key={h} scope="col" className={`pb-2 font-medium ${i ? 'pl-3 text-right' : ''}`}>{h}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {data.people.map((p) => (
                   <tr key={p.id}>
-                    <td className="max-w-40 truncate py-2 pr-3">{p.full_name || p.email}</td>
-                    <td className="py-2 pr-3 tabular-nums">{p.total}</td>
-                    <td className="py-2 pr-3 tabular-nums">{p.winRate === null ? '—' : `${p.winRate}%`}</td>
-                    <td className="py-2 tabular-nums">{p.netR}R</td>
+                    <td className="w-full max-w-0 truncate py-2.5 font-medium">{p.full_name || p.email}</td>
+                    <td className="py-2.5 pl-3 text-right tabular-nums">{p.total}</td>
+                    <td className="py-2.5 pl-3 text-right whitespace-nowrap tabular-nums">{p.winRate === null ? '—' : `${p.winRate}%`}</td>
+                    <td className={`py-2.5 pl-3 text-right font-semibold tabular-nums ${tone(p.netR)}`}>{signed(p.netR)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <Link to="/reports" className="mt-2 inline-block py-2 text-sm text-accent tap">Open full reports</Link>
-      </Card>
+      </Panel>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        <Panel title="Platform records"><Counts list={records} /></Panel>
+        <Panel title="Shared research">{data ? <Counts list={data.research} /> : failed ? <Empty>Not available.</Empty> : <Spinner />}</Panel>
+      </div>
     </div>
   );
 }
