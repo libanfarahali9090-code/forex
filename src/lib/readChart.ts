@@ -1,4 +1,4 @@
-import { parseChartText, runningExit } from './chartText';
+import { parseChartText, parseStopLabel, runningExit } from './chartText';
 
 /**
  * Small coloured text on a chart reads far better enlarged and as dark text on white. One capture can hold a
@@ -43,7 +43,7 @@ async function prepare(file: Blob) {
 }
 
 /** Reads the image on this device. The library is only downloaded the first time it is needed. */
-export async function readChart(file: Blob, pip: number) {
+export async function readChart(file: Blob, pip: number, direction: 'buy' | 'sell') {
   const { createWorker, PSM } = await import('tesseract.js');
   const base = `${window.location.origin}/ocr`;
   const worker = await createWorker('eng', 1, { workerPath: `${base}/worker.min.js`, corePath: base, langPath: base });
@@ -51,7 +51,10 @@ export async function readChart(file: Blob, pip: number) {
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
     const { data } = await worker.recognize(await prepare(file));
     const trade = parseChartText(data.text, pip);
-    return trade && { ...trade, exit: runningExit(data.text, trade) };
+    if (trade) return { ...trade, exit: runningExit(data.text, trade) };
+    // Only the stop label is in the picture: there is no take profit to fill.
+    const partial = parseStopLabel(data.text, pip, direction);
+    return partial && { ...partial, direction, target: null, exit: null };
   } finally {
     await worker.terminate();
   }

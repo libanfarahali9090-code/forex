@@ -63,14 +63,22 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
       </div>
     );
   }
+  // Phones cannot capture the page, so one button adds the screenshot.
+  if (!canCapture()) {
+    return (
+      <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent-btn text-sm font-medium text-on-accent">
+        <ImagePlus className="size-5" aria-hidden /> Add screenshot
+        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
+          onChange={(e) => onPick(e.target.files?.[0])} />
+      </label>
+    );
+  }
   return (
     <div className="grid grid-cols-2 gap-2" onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); onPick(e.dataTransfer.files[0]); }}>
-      {canCapture() && (
-        <Button className="col-span-2 !h-12" onClick={capture} aria-label={`Capture ${label}`}>
-          <Camera className="size-5" aria-hidden /> Capture chart
-        </Button>
-      )}
+      <Button className="col-span-2 !h-12" onClick={capture} aria-label={`Capture ${label}`}>
+        <Camera className="size-5" aria-hidden /> Capture chart
+      </Button>
       <button type="button" onClick={paste} className={small} aria-label={`Paste ${label}`}>
         <ClipboardPaste className="size-4" aria-hidden /> Paste
       </button>
@@ -106,6 +114,20 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
   // What happened when the prices were read from the entry image.
   const [reading, setReading] = useState('');
   const latest = useRef<File>(undefined);
+  const side = useRef(v.direction);
+  side.current = v.direction;
+  // Set when the entry was worked out from the stop label, so BUY or SELL can move it to the other side.
+  const fromStop = useRef<{ entry: string; stop: string }>(undefined);
+
+  function choose(direction: typeof v.direction) {
+    const read = fromStop.current;
+    if (!read || direction === v.direction || v.entry !== read.entry || v.stop !== read.stop) {
+      return setV((old) => ({ ...old, direction }));
+    }
+    const entry = (2 * Number(read.stop) - Number(read.entry)).toFixed(5);
+    fromStop.current = { ...read, entry };
+    setV((old) => ({ ...old, direction, entry }));
+  }
 
   // A result chosen with a button or read from the exit image saves the trade by itself. Typing does not.
   const form = useRef<HTMLFormElement>(null);
@@ -131,17 +153,22 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
   async function fill(file?: File) {
     latest.current = file;
+    fromStop.current = undefined;
     if (!file) return setReading('');
     setReading('Reading prices from the image…');
     try {
-      const trade = await readChart(file, pipSize(project.instrument));
+      const trade = await readChart(file, pipSize(project.instrument), side.current);
       // A newer image was chosen while this one was being read.
       if (latest.current !== file) return;
-      if (!trade) return setReading('Could not read the prices. Include both price labels of the position box, or type them.');
+      if (!trade) return setReading('Could not read the prices. Show the red stop loss label in the picture, or type them.');
       setV((old) => ({
         ...old, direction: trade.direction, entry: trade.entry.toFixed(5), stop: trade.stop.toFixed(5),
-        target: trade.target.toFixed(5), date: trade.date || old.date,
+        target: trade.target?.toFixed(5) ?? '', date: trade.date || old.date,
       }));
+      if (trade.target === null) {
+        fromStop.current = { entry: trade.entry.toFixed(5), stop: trade.stop.toFixed(5) };
+        return setReading(`Filled entry and stop loss for a ${trade.direction}. Check that BUY or SELL is right.`);
+      }
       setReading(`Filled ${trade.direction}, entry, stop loss and take profit. Please check them.`);
     } catch {
       if (latest.current === file) setReading('Could not read the image. Type the prices instead.');
@@ -150,7 +177,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
   async function fillExit(file: File) {
     try {
-      const trade = await readChart(file, pipSize(project.instrument));
+      const trade = await readChart(file, pipSize(project.instrument), side.current);
       // Only for the same position, and never over a price already entered.
       const exit = trade?.exit;
       if (!trade || !exit) return;
@@ -244,7 +271,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
     <form ref={form} onSubmit={submit} className="grid gap-3">
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Direction">
         {(['buy', 'sell'] as const).map((d) => (
-          <button key={d} type="button" aria-pressed={v.direction === d} onClick={() => setV((old) => ({ ...old, direction: d }))}
+          <button key={d} type="button" aria-pressed={v.direction === d} onClick={() => choose(d)}
             className={`h-11 rounded-lg border text-sm font-bold uppercase ${v.direction !== d ? 'border-line text-muted' : d === 'buy' ? 'border-success bg-success/15 text-success' : 'border-danger bg-danger/15 text-danger'}`}>
             {d}
           </button>
@@ -252,7 +279,10 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       </div>
 
       <p className={step}>1. Entry</p>
-      <p className="text-xs text-muted">Draw the position box on the chart, then click Capture chart. The prices fill in.</p>
+      <p className="text-xs text-muted">
+        {canCapture() ? 'Draw the position box on the chart, choose BUY or SELL, then click Capture chart.'
+          : 'Choose BUY or SELL, take a screenshot showing the red stop loss label, then add it here.'} The prices fill in.
+      </p>
       <Shot label="entry image" file={images.before} onPick={(f) => pick('before', f)} />
       {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}
       <div className="grid grid-cols-2 gap-2">

@@ -32,3 +32,11 @@ test('works out the current price from the running profit', async () => {
   assert.equal(runningExit(text, trade), 1.05897);
   assert.equal(runningExit('-$99.90 only', trade), null);
 });
+
+test('works out the entry from the stop label alone', async () => {
+  const { parseStopLabel } = await import('../src/lib/chartText.ts');
+  const text = '-$99.52 1.64068\n31.8 pips';
+  assert.deepEqual(parseStopLabel(text, 0.0001, 'sell'), { stop: 1.64068, entry: 1.6375, date: '' });
+  assert.equal(parseStopLabel(text, 0.0001, 'buy')?.entry, 1.64386);
+  assert.equal(parseStopLabel('+$312.66 1.06642 38.6 pips', 0.0001, 'sell'), null);
+});

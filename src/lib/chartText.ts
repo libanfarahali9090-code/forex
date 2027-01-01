@@ -53,3 +53,18 @@ export function runningExit(text: string, trade: ChartTrade): number | null {
   const exit = trade.entry + (trade.direction === 'buy' ? 1 : -1) * r * Math.abs(trade.entry - trade.stop);
   return Number(exit.toFixed(5));
 }
+
+export type StopLabel = { entry: number; stop: number; date: string };
+
+/**
+ * Used when only the loss label is in the picture. The trader's BUY or SELL says which side of the stop the
+ * entry is on. The minus sign is required, so a take profit label is never taken for the stop.
+ */
+export function parseStopLabel(text: string, pip: number, direction: 'buy' | 'sell'): StopLabel | null {
+  const found = [...text.matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6}[.,]\d{2,5})\s+(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi)];
+  if (found.length !== 1) return null;
+  const stop = number(found[0][1]);
+  const entry = stop + (direction === 'buy' ? 1 : -1) * number(found[0][2]) * pip;
+  const day = text.match(/\b(\d{2})\/(\d{2})\/(\d{4})\b/);
+  return { stop, entry: Number(entry.toFixed(5)), date: day ? `${day[3]}-${day[1]}-${day[2]}` : '' };
+}
