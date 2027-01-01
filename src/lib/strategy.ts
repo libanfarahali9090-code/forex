@@ -2,48 +2,49 @@
 
 /** A question with one answer. */
 type Choice = { name: string; options: string[] };
-export type Module = { title: string; choices?: Choice[]; checks?: string[] };
+/** `short` is the name on the small tile. */
+export type Module = { title: string; short: string; choices?: Choice[]; checks?: string[] };
 
 export const SCENARIOS = ['Scenario 1', 'Scenario 2', 'Scenario 3', 'Scenario 4'];
 
 export const MODULES: Module[] = [
   {
-    title: 'Market structure',
+    title: 'Market structure', short: 'Structure',
     choices: [{ name: 'Trend', options: ['Uptrend (HH, HL)', 'Downtrend (LH, LL)'] }],
     checks: ['BOS confirmed by body close', 'CHoCH', 'Pullback mapped'],
   },
   {
-    title: 'Demand & supply',
+    title: 'Demand & supply', short: 'S & D',
     choices: [{ name: 'Zone', options: ['Demand', 'Supply'] }, { name: 'Freshness', options: ['Fresh', 'Tested'] }],
     checks: ['Imbalance after order block', 'Zone broke structure'],
   },
   {
-    title: 'Liquidity & manipulation',
+    title: 'Liquidity & manipulation', short: 'Liquidity',
     choices: [
       { name: 'Liquidity taken', options: ['Buy-side (BSL)', 'Sell-side (SSL)'] },
       { name: 'Pool', options: ['Equal highs', 'Equal lows', 'Trendline'] },
     ],
     checks: ['Wick sweep', 'Rapid rejection'],
   },
-  { title: 'Counter trend break', checks: ['HTF zone reached', 'Counter-trend line broken', 'Confirmation pattern'] },
+  { title: 'Counter trend break', short: 'Trend break', checks: ['HTF zone reached', 'Counter-trend line broken', 'Confirmation pattern'] },
   {
-    title: 'Multiple timeframes',
+    title: 'Multiple timeframes', short: 'Timeframes',
     choices: [{ name: 'HTF bias (4H/1H)', options: ['Bullish', 'Bearish'] }],
     checks: ['15M pullback monitored', '5M/1M entry matches HTF'],
   },
   {
-    title: 'Orderflow',
+    title: 'Orderflow', short: 'Orderflow',
     choices: [{ name: 'In control', options: ['Buyers', 'Sellers'] }],
     checks: ['Zones mitigated in a row', 'Trend continuing', 'Next order block marked'],
   },
   {
-    title: 'Imbalance (FVG)',
+    title: 'Imbalance (FVG)', short: 'FVG',
     choices: [{ name: 'Fill status', options: ['Unfilled', 'Partial', 'Filled'] }],
     checks: ['3-candle gap', 'Overlaps S/D or order block', 'Reacted at 50%'],
   },
-  { title: 'Zone to zone', checks: ['Clear path to target', 'No opposing HTF barrier', 'TP at opposing zone'] },
+  { title: 'Zone to zone', short: 'Zone to zone', checks: ['Clear path to target', 'No opposing HTF barrier', 'TP at opposing zone'] },
   {
-    title: '15M momentum & 1H orderflow',
+    title: '15M momentum & 1H orderflow', short: '15M + 1H',
     choices: [{ name: '1H orderflow', options: ['Bullish', 'Bearish'] }],
     checks: ['15M pullback matches 1H', 'Entered on 15M momentum candle'],
   },
