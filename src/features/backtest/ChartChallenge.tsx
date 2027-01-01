@@ -77,16 +77,15 @@ export function ChallengePanel({ challenge: c }: { challenge: Challenge }) {
   ] : [];
 
   return (
-    <div className="grid gap-2 rounded-xl border border-line p-3">
-      <label className="grid gap-1.5 text-sm font-semibold">
-        Prop firm challenge
-        <select value={firm?.id ?? ''} disabled={c.busy} onChange={(e) => void c.choose(e.target.value)}
+    <details className="rounded-xl border border-line px-3">
+      <summary className="cursor-pointer py-3 text-sm font-semibold">Prop firm challenge</summary>
+      <div className="grid gap-2 pb-3">
+        <select aria-label="Prop firm challenge" value={firm?.id ?? ''} disabled={c.busy} onChange={(e) => void c.choose(e.target.value)}
           className="h-11 w-full min-w-0 rounded-lg border border-line bg-bg-2 px-3 text-base font-normal md:h-9 md:text-sm">
           <option value="">No challenge</option>
           {c.firms.length > 0 && <optgroup label="My rule sets">{c.firms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</optgroup>}
           {unsaved.length > 0 && <optgroup label="Templates">{unsaved.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</optgroup>}
         </select>
-      </label>
       <ErrorNote>{c.error}</ErrorNote>
       {outcome && phase && (
         <div className="grid gap-2" aria-live="polite">
@@ -110,6 +109,7 @@ export function ChallengePanel({ challenge: c }: { challenge: Challenge }) {
         </div>
       )}
       <Link to="/backtest/propfirms" target="_blank" className="py-1 text-xs font-medium text-accent">Change the rules</Link>
-    </div>
+      </div>
+    </details>
   );
 }

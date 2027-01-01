@@ -1,4 +1,4 @@
-import { ArrowLeft, ExternalLink, Maximize, Minimize, NotebookPen, X } from 'lucide-react';
+import { ArrowLeft, Maximize, Minimize, NotebookPen, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorNote } from '../components/ui';
@@ -112,11 +112,7 @@ export default function ChartPage() {
             <Results journal={journal} />
             <div className="flex gap-2">
               {project && <Link to={`/backtest/${project}`} target="_blank" className={outline}>View analysis</Link>}
-              <a href={CHART_URL} target="_blank" rel="noopener noreferrer" className={outline}>
-                <ExternalLink className="size-4" aria-hidden /> New tab
-              </a>
             </div>
-            <p className="text-xs text-muted">Chart provided by Global Charts View. Trades placed on it are not saved here; use this panel.</p>
           </div>
         </section>
       </div>

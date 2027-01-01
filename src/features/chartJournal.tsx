@@ -1,7 +1,7 @@
 import { Camera, ClipboardPaste, ImagePlus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../components/ui';
+import { Button, ErrorNote, Input, Spinner, useToast } from '../components/ui';
 import { checkTrade, pipSize, rMultiple, todayIn } from '../lib/stats';
 import StrategyPicker from '../components/StrategyPicker';
 import { alignment, describe } from '../lib/strategy';
@@ -9,8 +9,8 @@ import { canCapture, captureElement, stopCapture } from '../lib/capture';
 import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
-import { analyse, fetchRows, SESSIONS, setScreenshot, type Analysis, type HistoryTrade, type Project, type Row } from './backtest/data';
-import { checkImage, TIMEFRAMES, type Kind } from './journal/data';
+import { analyse, fetchRows, setScreenshot, type Analysis, type HistoryTrade, type Project, type Row } from './backtest/data';
+import { checkImage, type Kind } from './journal/data';
 
 type Data = { project: Project; analysis: Analysis; recent: HistoryTrade[]; rows: Row[] };
 type Images = Partial<Record<Kind, File>>;
@@ -66,56 +66,42 @@ function Reader({ label, onRead }: { label: string; onRead: (file: File) => void
   }
 
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <button type="button" onClick={paste} aria-label={`Paste ${label} to read`} className={`col-span-2 ${main}`}>
+    <div className="grid grid-cols-[1fr_auto] gap-2">
+      <button type="button" onClick={paste} aria-label={`Paste ${label} to read`} className={main}>
         <ClipboardPaste className="size-5" aria-hidden /> Paste screenshot
       </button>
+      <FileButton label={`${label} to read`} className={`${small} h-12`} onPick={onRead} />
       {canCapture() && (
-        <button type="button" onClick={capture} aria-label={`Capture ${label} to read`} className={small}>
+        <button type="button" onClick={capture} aria-label={`Capture ${label} to read`} className={`col-span-2 ${small}`}>
           <Camera className="size-4" aria-hidden /> Capture chart
         </button>
       )}
-      <FileButton label={`${label} to read`} className={`${small} ${canCapture() ? '' : 'col-span-2'}`} onPick={onRead} />
     </div>
   );
 }
 
-/** A picture the trader chooses to keep with the trade. */
-function Picture({ label, file, onPick }: { label: string; file?: File; onPick: (file?: File) => void }) {
-  const paste = usePaste(onPick);
+/** A captured picture that will be saved with the trade. */
+function Picture({ label, file, onRemove }: { label: string; file: File; onRemove: () => void }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
-    if (!file) return setUrl('');
     const next = URL.createObjectURL(file);
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [file]);
 
   return (
-    <div className="grid grid-cols-2 gap-2" onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => { e.preventDefault(); onPick(e.dataTransfer.files[0]); }}>
-      <p className="col-span-2 text-xs font-medium">{label}</p>
-      {url ? (
-        <div className="relative col-span-2">
-          <img src={url} alt={label} className="h-24 w-full rounded-lg border border-line object-cover" />
-          <button type="button" onClick={() => onPick(undefined)} aria-label={`Remove ${label}`}
-            className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-md border border-line bg-card">
-            <X className="size-4" aria-hidden />
-          </button>
-        </div>
-      ) : (
-        <>
-          <button type="button" onClick={paste} className={small} aria-label={`Paste ${label}`}>
-            <ClipboardPaste className="size-4" aria-hidden /> Paste
-          </button>
-          <FileButton label={label} className={small} onPick={onPick} />
-        </>
-      )}
-    </div>
+    <figure className="relative min-w-0">
+      {url && <img src={url} alt={label} className="h-20 w-full rounded-lg border border-line object-cover" />}
+      <figcaption className="text-xs text-muted">{label}</figcaption>
+      <button type="button" onClick={onRemove} aria-label={`Remove ${label}`}
+        className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-md border border-line bg-card">
+        <X className="size-4" aria-hidden />
+      </button>
+    </figure>
   );
 }
 
-const blank = { entry: '', stop: '', exit: '', target: '', setup: '', comments: '', rules: '' };
+const blank = { entry: '', stop: '', exit: '', target: '', setup: '' };
 
 function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate?: string; onSaved: () => void }) {
   const { id: owner, timezone } = useAuth().profile!;
@@ -124,7 +110,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
   const inProject = (date: string) => date >= project.start_date && date <= project.end_date;
   // Backtesting carries on from the last trade saved, unless the entry image shows another date.
   const startDate = [lastDate, today].find((date) => date && inProject(date)) ?? project.start_date;
-  const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: startDate, session: '', timeframe: '15M' });
+  const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: startDate });
   const [images, setImages] = useState<Images>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -251,8 +237,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
       project_id: project.id,
       instrument: project.instrument,
       historical_date: v.date,
-      session: v.session || null,
-      timeframe: v.timeframe,
+      timeframe: '15M',
       direction: v.direction,
       setup: v.setup.trim() || null,
       entry_price: Number(v.entry),
@@ -261,8 +246,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
       exit_price: Number(v.exit),
       result: result!,
       r_multiple: r,
-      rule_adherence: v.rules === '' ? null : v.rules === 'yes',
-      comments: [moves && describe(moves), v.comments.trim()].filter(Boolean).join('\n\n').slice(0, 5000) || null,
+      comments: moves ? describe(moves) : null,
     };
     const response = pending
       ? await supabase.from('backtest_trades').update(row).eq('id', pending.id).select().single()
@@ -291,7 +275,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
     setImages({});
     setReading('');
     setExitReading('');
-    // Keep the date, session and timeframe for the next trade.
+    // Keep the date for the next trade.
     setV((old) => ({ ...old, ...blank }));
     setBusy(false);
     toast('Trade saved');
@@ -311,19 +295,15 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
       </div>
 
       <p className={step}>1. Entry</p>
-      <p className="text-xs text-muted">
-        Read the prices and date from the chart. The picture also becomes your <b>before picture</b>.
-        {canCapture() && ' On Windows: press Win+Shift+S, drag over the chart and its replay bar, then tap Paste screenshot.'}
-      </p>
       <Reader label="entry" onRead={(f) => read('before', f)} />
       {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <Input label="Entry price" {...price} {...bind('entry')} />
+      <div className="grid grid-cols-3 gap-2">
+        <Input label="Entry" {...price} {...bind('entry')} />
         <Input label="Stop loss" {...price} {...bind('stop')} />
+        <Input label="Take profit" {...price} required={false} {...bind('target')} />
       </div>
 
       <p className={step}>2. Strategy</p>
-      <p className="text-xs text-muted">Choose your scenario before you record the exit.</p>
       <StrategyPicker direction={v.direction} scenario={v.setup} onScenario={(setup) => setV((old) => ({ ...old, setup }))} />
 
       <p className={step}>3. Exit</p>
@@ -331,7 +311,6 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
         <Button variant="secondary" disabled={!v.target} onClick={() => close(v.target)}>Hit take profit</Button>
         <Button variant="secondary" disabled={!v.stop} onClick={() => close(v.stop)}>Hit stop loss</Button>
       </div>
-      <p className="text-xs text-muted">Or capture the chart at take profit or stop loss. The picture becomes your after picture.</p>
       <Reader label="exit" onRead={(f) => read('after', f)} />
       {exitReading && <p role="status" className="text-xs font-medium text-accent">{exitReading}</p>}
       <Input label="Exit price" {...price} {...bind('exit')} />
@@ -342,24 +321,12 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
         </p>
       )}
 
-      <p className={step}>4. Journal pictures</p>
-      <p className="text-xs text-muted">Filled from your captures. Remove or replace them here. They are saved when you press Save trade.</p>
-      <Picture label="Before picture" file={images.before} onPick={(f) => pick('before', f)} />
-      <Picture label="After picture" file={images.after} onPick={(f) => pick('after', f)} />
-
-      <details className="rounded-lg border border-line px-3">
-        <summary className="cursor-pointer py-2 text-sm font-medium">More details (optional)</summary>
-        <div className="grid gap-3 pb-3">
-          <Input label="Take profit" {...price} required={false} {...bind('target')} />
-          <Select label="Timeframe" {...bind('timeframe')}>{TIMEFRAMES.map((t) => <option key={t}>{t}</option>)}</Select>
-          <Select label="Session" {...bind('session')}><option value="">Not set</option>{SESSIONS.map((s) => <option key={s}>{s}</option>)}</Select>
-          <Select label="Followed rules?" {...bind('rules')}><option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></Select>
-          <label className="grid gap-1.5 text-sm font-medium">
-            Notes
-            <textarea rows={3} maxLength={5000} {...bind('comments')} className="w-full rounded-md border border-line bg-bg-2 p-3 text-base font-normal md:text-sm" />
-          </label>
+      {(images.before || images.after) && (
+        <div className="grid grid-cols-2 gap-2">
+          {images.before && <Picture label="Before picture" file={images.before} onRemove={() => pick('before')} />}
+          {images.after && <Picture label="After picture" file={images.after} onRemove={() => pick('after')} />}
         </div>
-      </details>
+      )}
 
       <Input label="Trade date on chart" type="date" required min={project.start_date} max={project.end_date} {...bind('date')} />
 
