@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { csvCell, spanRange, summarise, toCsv, type ReportRow } from '../src/lib/report.ts';
+import { csvCell, highlights, neighbour, spanRange, summarise, toCsv, type ReportRow } from '../src/lib/report.ts';
 
 const row = (result: ReportRow['result'], r: number | null, extra: Partial<ReportRow> = {}): ReportRow => ({
   result, r_multiple: r, trade_date: '2026-03-02', owner_id: 'a', instrument: 'EURUSD', direction: 'buy',
@@ -37,4 +37,19 @@ test('CSV quotes text and neutralises formulas but keeps negative numbers', () =
   assert.equal(csvCell(-1.5), '-1.5');
   assert.equal(csvCell(null), '');
   assert.equal(toCsv([['a', 1], ['b', 2]]), 'a,1\r\nb,2');
+});
+
+test('highlights give best, worst and streaks in date order', () => {
+  const h = highlights([
+    row('loss', -2, { trade_date: '2026-03-04' }), row('win', 1, { trade_date: '2026-03-01' }),
+    row('win', 3, { trade_date: '2026-03-02' }), row('loss', -1, { trade_date: '2026-03-03' }),
+  ]);
+  assert.deepEqual([h.best?.r_multiple, h.worst?.r_multiple, h.winStreak, h.lossStreak], [3, -2, 2, 2]);
+  assert.equal(highlights([]).best, null);
+});
+
+test('stepping to the period before and after', () => {
+  const march = spanRange('month', '2026-03-15');
+  assert.deepEqual(spanRange('month', neighbour(march, -1)), { from: '2026-02-01', to: '2026-02-28' });
+  assert.equal(neighbour(march, 1), '2026-04-01');
 });
