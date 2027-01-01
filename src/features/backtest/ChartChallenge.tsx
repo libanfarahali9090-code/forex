@@ -25,7 +25,7 @@ export function useChallenge(journal: ReturnType<typeof useJournal>) {
     if (!project) return;
     setBusy(true);
     setError('');
-    let id: string | null = value || null;
+    let id = value;
     const template = TEMPLATES.find((t) => t.name === value);
     if (template) {
       const saved = await supabase.from('prop_firms').insert(template).select('id').single();
@@ -60,7 +60,8 @@ export function ChallengeStrip({ challenge: { firm, outcome }, onOpen }: { chall
 
 export function ChallengePanel({ challenge: c }: { challenge: Challenge }) {
   if (c.missing) return <p className="rounded-xl border border-line p-3 text-xs text-muted">{PROP_SETUP}</p>;
-  if (!c.ready) return null;
+  // Personal account projects have no firm rules to show.
+  if (!c.ready || !c.firm) return null;
   const unsaved = TEMPLATES.filter((t) => t.name !== 'My own rules' && !c.firms.some((f) => f.name === t.name));
   const { firm, outcome } = c;
   const phase = outcome?.phases.at(-1);
@@ -82,7 +83,6 @@ export function ChallengePanel({ challenge: c }: { challenge: Challenge }) {
       <div className="grid gap-2 pb-3">
         <select aria-label="Prop firm challenge" value={firm?.id ?? ''} disabled={c.busy} onChange={(e) => void c.choose(e.target.value)}
           className="h-11 w-full min-w-0 rounded-lg border border-line bg-bg-2 px-3 text-base font-normal md:h-9 md:text-sm">
-          <option value="">No challenge</option>
           {c.firms.length > 0 && <optgroup label="My rule sets">{c.firms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</optgroup>}
           {unsaved.length > 0 && <optgroup label="Templates">{unsaved.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</optgroup>}
         </select>
@@ -95,7 +95,7 @@ export function ChallengePanel({ challenge: c }: { challenge: Challenge }) {
           </div>
           {outcome.status === 'failed' ? (
             <p className="rounded-lg bg-danger/12 p-2 text-sm text-danger">
-              {phase.reason} on {formatDate(phase.to || phase.from)}. Trades after this do not count. <Link to="/backtest/new" target="_blank" className="font-medium underline">Start a new attempt</Link>
+              {phase.reason} on {formatDate(phase.to || phase.from)}. Trades after this do not count. <Link to="/backtest/new?account=prop" target="_blank" className="font-medium underline">Start a new attempt</Link>
             </p>
           ) : outcome.status === 'passed' && <p className="rounded-lg bg-success/12 p-2 text-sm text-success">Challenge passed on {formatDate(phase.to)}.</p>}
           <dl className="grid grid-cols-2 gap-2">

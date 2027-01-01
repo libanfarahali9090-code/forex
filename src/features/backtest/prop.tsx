@@ -65,7 +65,7 @@ function PhaseBlock({ phase, rules }: { phase: Phase; rules: Rules }) {
 
 /** The prop firm test of one project. */
 export function ChallengeCard({ owner, projectId, firmId, rows, onChange }: {
-  owner: string; projectId: string; firmId: string | null; rows: Trade[]; onChange: (id: string | null) => void;
+  owner: string; projectId: string; firmId: string | null; rows: Trade[]; onChange: (id: string) => void;
 }) {
   const { firms, missing } = useFirms(owner);
   const [error, setError] = useState('');
@@ -73,10 +73,10 @@ export function ChallengeCard({ owner, projectId, firmId, rows, onChange }: {
   const outcome = useMemo(() => (firm ? simulate(firm, rows) : null), [firm, rows]);
 
   async function choose(id: string) {
-    const { error } = await supabase.from('backtest_projects').update({ prop_firm_id: id || null }).eq('id', projectId);
+    const { error } = await supabase.from('backtest_projects').update({ prop_firm_id: id }).eq('id', projectId);
     if (error) return setError('Could not save the rule set.');
     setError('');
-    onChange(id || null);
+    onChange(id);
   }
 
   return (
@@ -86,7 +86,7 @@ export function ChallengeCard({ owner, projectId, firmId, rows, onChange }: {
           <div className="flex flex-wrap items-end gap-3">
             <div className="w-full min-w-0 sm:w-72">
               <Select label="Test against" value={firm?.id ?? ''} onChange={(e) => choose(e.target.value)}>
-                <option value="">No rule set</option>{firms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                {firms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
               </Select>
             </div>
             <Link to="/backtest/propfirms" className="inline-flex h-11 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium md:h-9">

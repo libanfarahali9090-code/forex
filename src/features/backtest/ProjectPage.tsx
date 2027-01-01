@@ -7,7 +7,7 @@ import { computeStats } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import AccountReport from './AccountReport';
-import { deleteProject, fetchRows, HISTORY_RESULTS, type HistoryTrade, type Project, type Row } from './data';
+import { accountOf, ACCOUNTS, deleteProject, fetchRows, HISTORY_RESULTS, type HistoryTrade, type Project, type Row } from './data';
 import ProjectReport from './ProjectReport';
 import { primaryLink, StatusChip } from './shared';
 
@@ -84,11 +84,12 @@ export default function ProjectPage() {
 
   return (
     <>
-      <Link to="/backtest" className="mb-2 inline-flex items-center gap-1 py-2 text-sm text-accent tap"><ArrowLeft className="size-4" aria-hidden />Back to laboratory</Link>
+      <Link to={accountOf(project) === 'prop' ? '/backtest?account=prop' : '/backtest'} className="mb-2 inline-flex items-center gap-1 py-2 text-sm text-accent tap"><ArrowLeft className="size-4" aria-hidden />Back to laboratory</Link>
       <div className="mb-3">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="text-2xl font-semibold tracking-tight break-words">{project.name}</h1>
           <StatusChip status={project.status} />
+          <span className="rounded-full border border-line px-2.5 py-0.5 text-xs font-medium">{ACCOUNTS[accountOf(project)]}</span>
         </div>
         <p className="text-sm text-muted">{project.instrument}, {project.strategy}. {formatDate(project.start_date)} to {formatDate(project.end_date)}.</p>
         {project.description && <p className="mt-2 max-w-prose text-sm break-words whitespace-pre-wrap">{project.description}</p>}

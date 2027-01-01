@@ -8,6 +8,7 @@ import { Empty, ErrorNote, Input, Spinner } from '../components/ui';
 import { computeStats, cumulativeR, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
+import { accountOf, ACCOUNTS, fetchProjects, fetchRows } from './backtest/data';
 import { Announcements, GoalsAndReminders } from './dashboardExtras';
 import type { Trade } from './journal/data';
 import { ResultText } from './journal/JournalPage';
@@ -21,31 +22,40 @@ type Recent = Pick<Trade, 'id' | 'instrument' | 'direction' | 'trade_date' | 're
 // Kept apart from the journal figures: a different table, its own card and its own label.
 function BacktestProgress() {
   const owner = useAuth().profile!.id;
-  const [data, setData] = useState<{ records: number; status: string[] }>();
+  const [data, setData] = useState<{ account: string; tiles: [string, number][] }[]>();
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    void Promise.all([
-      supabase.from('backtest_trades').select('id', { count: 'exact', head: true }).eq('owner_id', owner),
-      supabase.from('backtest_projects').select('status').eq('owner_id', owner).limit(1000),
-    ]).then(([trades, projects]) => {
-      if (trades.error || projects.error) return setFailed(true);
-      setData({ records: trades.count ?? 0, status: projects.data.map((p) => p.status as string) });
-    });
+    void Promise.all([fetchRows(owner), fetchProjects(owner)]).then(([rows, projects]) => {
+      setData(Object.entries(ACCOUNTS).map(([account, title]) => {
+        const mine = projects.filter((p) => accountOf(p) === account);
+        const ids = new Set(mine.map((p) => p.id));
+        return {
+          account: title,
+          tiles: [['Projects', mine.length], ['In progress', mine.filter((p) => p.status === 'in_progress').length], ['Records', rows.filter((r) => ids.has(r.project_id)).length]],
+        };
+      }));
+    }).catch(() => setFailed(true));
   }, [owner]);
 
-  const count = (s: string) => data?.status.filter((x) => x === s).length ?? 0;
   return (
     <Panel title="Backtesting" note="Historical simulation" link={{ to: '/backtest', label: 'Laboratory' }}>
       {failed ? <ErrorNote>Could not load backtesting progress.</ErrorNote> : !data ? <Spinner /> : (
-        <dl className="grid grid-cols-3 gap-2 text-center">
-          {[['Projects', data.status.length], ['In progress', count('in_progress')], ['Records', data.records]].map(([label, value]) => (
-            <div key={label} className="min-w-0 rounded-lg bg-bg px-1 py-2.5">
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-            </div>
+        <div className="grid gap-3">
+          {data.map((a) => (
+            <section key={a.account} aria-label={a.account}>
+              <h3 className="mb-1.5 text-xs font-semibold text-muted">{a.account}</h3>
+              <dl className="grid grid-cols-3 gap-2 text-center">
+                {a.tiles.map(([label, value]) => (
+                  <div key={label} className="min-w-0 rounded-lg bg-bg px-1 py-2.5">
+                    <dt className="text-xs text-muted">{label}</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           ))}
-        </dl>
+        </div>
       )}
     </Panel>
   );

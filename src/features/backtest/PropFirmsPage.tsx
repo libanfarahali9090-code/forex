@@ -21,6 +21,7 @@ export default function PropFirmsPage() {
   const [draft, setDraft] = useState<{ id?: string; rules: Rules; round: number }>({ rules: TEMPLATES[0], round: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [inUse, setInUse] = useState('');
   const open = (rules: Rules, id?: string) => { setError(''); setDraft((d) => ({ id, rules, round: d.round + 1 })); };
 
   async function submit(e: FormEvent<HTMLFormElement>) {
@@ -51,7 +52,12 @@ export default function PropFirmsPage() {
   }
 
   async function remove(f: Firm) {
-    if (!window.confirm(`Delete "${f.name}"? Projects using it will have no rule set.`)) return;
+    // Deleting rules in use would move those projects into the personal account figures.
+    setInUse('');
+    const used = await supabase.from('backtest_projects').select('id', { count: 'exact', head: true }).eq('prop_firm_id', f.id);
+    if (used.error) return setError('Could not delete these rules.');
+    if (used.count) return setInUse(`"${f.name}" is used by ${used.count} ${used.count === 1 ? 'project' : 'projects'}. Give them other rules or delete them first.`);
+    if (!window.confirm(`Delete "${f.name}"?`)) return;
     const { error } = await supabase.from('prop_firms').delete().eq('id', f.id);
     if (error) return setError('Could not delete these rules.');
     if (draft.id === f.id) open(TEMPLATES[0]);
@@ -66,11 +72,12 @@ export default function PropFirmsPage() {
 
   return (
     <>
-      <Link to="/backtest" className="mb-2 inline-block py-2 text-sm text-accent">Back to the laboratory</Link>
+      <Link to="/backtest?account=prop" className="mb-2 inline-block py-2 text-sm text-accent">Back to the laboratory</Link>
       <PageHeader title="Prop firm rules" />
       {missing ? <ErrorNote>{PROP_SETUP}</ErrorNote> : !firms ? <Spinner /> : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
           <div className="grid content-start gap-4">
+            <ErrorNote>{inUse}</ErrorNote>
             <Card title="My rule sets">
               {firms.length === 0 ? <Empty>None yet. Pick a template, adjust it and save.</Empty> : (
                 <ul className="divide-y divide-line">

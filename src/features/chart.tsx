@@ -7,6 +7,7 @@ import { stopReader, warmReader } from '../lib/readChart';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import { ChallengePanel, ChallengeStrip, useChallenge } from './backtest/ChartChallenge';
+import { accountOf, ACCOUNTS } from './backtest/data';
 import { primaryLink } from './backtest/shared';
 import { Results, TradePanel, useJournal } from './chartJournal';
 
@@ -15,7 +16,7 @@ const CHART_URL = 'https://www.globalchartsview.com/app/';
 
 export default function ChartPage() {
   const owner = useAuth().profile!.id;
-  const [projects, setProjects] = useState<{ id: string; name: string }[]>();
+  const [projects, setProjects] = useState<{ id: string; name: string; prop_firm_id: string | null }[]>();
   const [failed, setFailed] = useState(false);
   // A project page can open the chart on itself.
   const asked = useSearchParams()[0].get('project');
@@ -23,7 +24,7 @@ export default function ChartPage() {
   const project = chosen || (projects?.find((p) => p.id === asked) ?? projects?.[0])?.id;
 
   useEffect(() => {
-    void supabase.from('backtest_projects').select('id, name').eq('owner_id', owner).neq('status', 'archived')
+    void supabase.from('backtest_projects').select('*').eq('owner_id', owner).neq('status', 'archived')
       .order('created_at', { ascending: false }).limit(1000)
       .then(({ data, error }) => { setFailed(Boolean(error)); setProjects(data ?? []); });
   }, [owner]);
@@ -70,7 +71,10 @@ export default function ChartPage() {
         {project && (
           <select aria-label="Backtest project" value={project} onChange={(e) => setChosen(e.target.value)}
             className="h-10 min-w-0 flex-1 rounded-lg border border-line bg-card px-3 text-base sm:max-w-72 md:text-sm">
-            {projects!.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            {Object.entries(ACCOUNTS).map(([account, title]) => {
+              const list = projects!.filter((p) => accountOf(p) === account);
+              return list.length > 0 && <optgroup key={account} label={title}>{list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>;
+            })}
           </select>
         )}
         <span className="ml-auto" />

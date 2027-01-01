@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { TEMPLATES } from '../../lib/propfirm';
 import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui';
 import { periodRange, todayIn } from '../../lib/stats';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { INSTRUMENTS } from '../journal/data';
-import { MONTHS, STATUSES, type Project } from './data';
+import { accountOf, ACCOUNTS, MONTHS, STATUSES, type Project } from './data';
+import { useFirms } from './prop';
 import { plainLink } from './shared';
 
 const range = (year: string, month: string) =>
@@ -34,6 +36,12 @@ function Editor({ project, records }: { project: Project | null; records: number
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const asked = useSearchParams()[0].get('account') === 'prop' ? 'prop' : 'personal';
+  const [account, setAccount] = useState(project ? accountOf(project) : asked);
+  // A saved rule set's id, or a template's name.
+  const [rules, setRules] = useState(project?.prop_firm_id ?? '');
+  const { firms, missing } = useFirms(profile.id);
+  const unsaved = TEMPLATES.filter((t) => t.name !== 'My own rules' && !firms?.some((f) => f.name === t.name));
 
   const bind = (name: keyof typeof v) => ({
     name,
@@ -58,6 +66,7 @@ function Editor({ project, records }: { project: Project | null; records: number
     if (v.start_date < allowed.from || v.end_date > allowed.to) {
       return setError(`Dates must fall inside ${v.month ? `${MONTHS[Number(v.month) - 1]} ` : ''}${v.year}.`);
     }
+    if (account === 'prop' && !missing && !rules) return setError('Choose the prop firm rules to test against.');
     setBusy(true);
     setError('');
     if (project && records) {
@@ -68,7 +77,20 @@ function Editor({ project, records }: { project: Project | null; records: number
         return setError(outside.error?.message ?? `${outside.count} saved records fall outside these dates.`);
       }
     }
+    let firm: string | null = account === 'prop' ? rules : null;
+    const template = TEMPLATES.find((t) => t.name === firm);
+    if (template) {
+      const added = await supabase.from('prop_firms').insert(template).select('id').single();
+      if (added.error) {
+        setBusy(false);
+        return setError('Could not save these rules.');
+      }
+      firm = added.data.id as string;
+      // A retry after a failed save uses the rules just added.
+      setRules(firm);
+    }
     const row = {
+      ...(missing ? {} : { prop_firm_id: firm }),
       name: v.name.trim(),
       year: Number(v.year),
       month: v.month ? Number(v.month) : null,
@@ -92,6 +114,18 @@ function Editor({ project, records }: { project: Project | null; records: number
     <form onSubmit={submit} className="grid gap-4">
       <Card>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {!missing && (
+            <Select label="Account type" value={account} onChange={(e) => setAccount(e.target.value as typeof account)}>
+              {Object.entries(ACCOUNTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </Select>
+          )}
+          {!missing && account === 'prop' && (
+            <Select label="Prop firm rules" value={rules} onChange={(e) => setRules(e.target.value)}>
+              <option value="">Choose rules</option>
+              {firms && firms.length > 0 && <optgroup label="My rule sets">{firms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</optgroup>}
+              {unsaved.length > 0 && <optgroup label="Templates">{unsaved.map((t) => <option key={t.name} value={t.name}>{t.name}</option>)}</optgroup>}
+            </Select>
+          )}
           <Input label="Project name" required maxLength={160} {...bind('name')} />
           <Input label="Strategy" required maxLength={120} {...bind('strategy')} />
           <Select label="Instrument" {...bind('instrument')} disabled={records > 0}>
@@ -117,7 +151,7 @@ function Editor({ project, records }: { project: Project | null; records: number
       </Card>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex justify-end gap-2">
-        <Link to={project ? `/backtest/${project.id}` : '/backtest'} className={plainLink}>Cancel</Link>
+        <Link to={project ? `/backtest/${project.id}` : account === 'prop' ? '/backtest?account=prop' : '/backtest'} className={plainLink}>Cancel</Link>
         <Button type="submit" busy={busy}>Save project</Button>
       </div>
     </form>

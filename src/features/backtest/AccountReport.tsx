@@ -1,4 +1,4 @@
-// The two account views of a project report: a prop firm challenge and the trader's own money.
+// A project's account report: a prop firm challenge, or the trader's own money. A project is one or the other.
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { signed } from '../../components/tradeViews';
 import { Card, Input, Spinner } from '../../components/ui';
@@ -7,7 +7,7 @@ import { simulate } from '../../lib/propfirm';
 import { formatDate } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { tone } from '../records';
-import { MONTHS, type Project, type Row } from './data';
+import { accountOf, MONTHS, type Project, type Row } from './data';
 import { ChallengeCard, useFirms } from './prop';
 
 const RChart = lazy(() => import('../RChart'));
@@ -37,7 +37,7 @@ function MonthByMonth({ title, lines }: { title: string; lines: Line[] }) {
   );
 }
 
-function PropFirm({ project, rows, onFirm }: { project: Project; rows: Row[]; onFirm: (id: string | null) => void }) {
+function PropFirm({ project, rows, onFirm }: { project: Project; rows: Row[]; onFirm: (id: string) => void }) {
   const owner = useAuth().profile!.id;
   const { firms } = useFirms(owner);
   const firm = firms?.find((f) => f.id === project.prop_firm_id);
@@ -124,8 +124,7 @@ function Personal({ project, rows }: { project: Project; rows: Row[] }) {
   );
 }
 
-export default function AccountReport({ project, rows, onFirm }: { project: Project; rows: Row[]; onFirm: (id: string | null) => void }) {
-  const [account, setAccount] = useState<'prop' | 'personal'>('prop');
+export default function AccountReport({ project, rows, onFirm }: { project: Project; rows: Row[]; onFirm: (id: string) => void }) {
   const last = rows.reduce((day, t) => (t.trade_date > day ? t.trade_date : day), '');
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -133,15 +132,7 @@ export default function AccountReport({ project, rows, onFirm }: { project: Proj
         Report from <span className="font-medium text-text">{formatDate(reportStart(project.start_date, rows))}</span>
         {last ? <> to <span className="font-medium text-text">{formatDate(last)}</span></> : ', the backtest start date'}.
       </p>
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1 sm:w-96" role="group" aria-label="Account">
-        {([['prop', 'Prop firm'], ['personal', 'Personal account']] as const).map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={account === value} onClick={() => setAccount(value)}
-            className={`h-10 rounded-lg text-sm font-medium md:h-8 ${account === value ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {account === 'prop' ? <PropFirm project={project} rows={rows} onFirm={onFirm} /> : <Personal project={project} rows={rows} />}
+      {accountOf(project) === 'prop' ? <PropFirm project={project} rows={rows} onFirm={onFirm} /> : <Personal project={project} rows={rows} />}
     </div>
   );
 }

@@ -7,6 +7,11 @@ export const SESSIONS = ['Asia', 'London', 'New York', 'London / New York overla
 export const STATUSES: Record<string, string> = {
   planned: 'Planned', in_progress: 'In progress', completed: 'Completed', archived: 'Archived',
 };
+/** A project with prop firm rules is a prop firm test; one without is the trader's own account. The two are never added together. */
+export type Account = 'personal' | 'prop';
+export const ACCOUNTS: Record<Account, string> = { personal: 'Personal account', prop: 'Prop firm' };
+export const accountOf = (p: { prop_firm_id?: string | null }): Account => (p.prop_firm_id ? 'prop' : 'personal');
+
 export const HISTORY_RESULTS = { win: 'Win', loss: 'Loss', breakeven: 'Break-even' } as const;
 export const MONTHS = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, i, 1)));

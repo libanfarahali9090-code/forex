@@ -8,9 +8,9 @@ import { formatDate } from '../../lib/supabase';
 import { ResultsCard } from '../../components/tradeViews';
 import { useAuth } from '../auth';
 import { Sparkline, Tabs, tone } from '../records';
-import { useFirms, VerdictChip } from './prop';
+import { useFirms, VerdictChip, type Firm } from './prop';
 import { INSTRUMENTS } from '../journal/data';
-import { analyse, fetchProjects, fetchRows, MONTHS, STATUSES, type Project, type Row } from './data';
+import { accountOf, ACCOUNTS, analyse, fetchProjects, fetchRows, MONTHS, STATUSES, type Account, type Project, type Row } from './data';
 import { CompareTable, plainLink, primaryLink, StatusChip } from './shared';
 
 const MAX_COMPARE = 4;
@@ -49,11 +49,44 @@ function Reports({ projects, rows }: { projects: Project[]; rows: Row[] }) {
   );
 }
 
+/** Where each prop firm project stands against its rules. */
+function Challenges({ projects, rows, firms }: { projects: Project[]; rows: Row[]; firms: Firm[] }) {
+  const tested = projects.flatMap((p) => {
+    const firm = firms.find((f) => f.id === p.prop_firm_id);
+    return firm ? [{ p, firm, outcome: simulate(firm, rows.filter((r) => r.project_id === p.id)) }] : [];
+  });
+  if (!tested.length) return null;
+  const count = (status: string) => tested.filter((t) => t.outcome.status === status).length;
+  const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  return (
+    <Card title="Challenge results">
+      <p className="mb-3 text-sm text-muted">{count('passed') + count('funded')} passed or funded, {count('failed')} failed, {count('active')} in progress.</p>
+      <ul className="divide-y divide-line">
+        {tested.map(({ p, firm, outcome }) => (
+          <li key={p.id}>
+            <Link to={`/backtest/${p.id}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 text-sm">
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{p.name}</span>
+                <span className="block truncate text-xs text-muted">{firm.name}, {money(Number(firm.account_size))} account</span>
+              </span>
+              <span className="flex items-center gap-3">
+                <span className="text-xs text-muted">Balance <span className="font-semibold text-text tabular-nums">{money(outcome.balance)}</span></span>
+                <VerdictChip outcome={outcome} />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 export default function LabPage() {
   const profile = useAuth().profile!;
   const [params, setParams] = useSearchParams();
   const get = (k: string) => params.get(k) ?? '';
   const view = get('view') === 'reports' ? 'reports' : 'projects';
+  const account: Account = get('account') === 'prop' ? 'prop' : 'personal';
   const [data, setData] = useState<{ projects: Project[]; rows: Row[] }>();
   const [error, setError] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
@@ -81,14 +114,16 @@ export default function LabPage() {
         <p className="text-sm text-muted">Historical simulation, kept separate from your trading journal.</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Link to="/backtest/propfirms" className={`${plainLink} gap-2`}><ShieldCheck className="size-4" aria-hidden />Prop firm rules</Link>
-        <Link to="/backtest/new" className={`${primaryLink} gap-2`}><Plus className="size-4" aria-hidden />New project</Link>
+        {account === 'prop' && <Link to="/backtest/propfirms" className={`${plainLink} gap-2`}><ShieldCheck className="size-4" aria-hidden />Prop firm rules</Link>}
+        <Link to={account === 'prop' ? '/backtest/new?account=prop' : '/backtest/new'} className={`${primaryLink} gap-2`}><Plus className="size-4" aria-hidden />New project</Link>
       </div>
     </div>
   );
   if (!data) return <>{header}{error ? <ErrorNote>{error}</ErrorNote> : <Spinner />}</>;
 
-  const projects = data.projects.filter((p) =>
+  // Everything below counts one account type only.
+  const mine = data.projects.filter((p) => accountOf(p) === account);
+  const projects = mine.filter((p) =>
     (!get('year') || String(p.year) === get('year')) &&
     (!get('instrument') || p.instrument === get('instrument')) &&
     (!get('strategy') || p.strategy === get('strategy')) &&
@@ -96,13 +131,23 @@ export default function LabPage() {
   const ids = new Set(projects.map((p) => p.id));
   const rows = data.rows.filter((r) => ids.has(r.project_id));
   const byProject = new Map(groupRows(rows, (r) => r.project_id));
-  const years = [...new Set(data.projects.map((p) => String(p.year)))];
-  const strategies = [...new Set(data.projects.map((p) => p.strategy))].sort();
-  const compared = data.projects.filter((p) => selected.includes(p.id));
+  const years = [...new Set(mine.map((p) => String(p.year)))];
+  const strategies = [...new Set(mine.map((p) => p.strategy))].sort();
+  const compared = mine.filter((p) => selected.includes(p.id));
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       {header}
+      <div>
+        <Tabs label="Account type" value={account} options={[['personal', ACCOUNTS.personal], ['prop', ACCOUNTS.prop]]}
+          onChange={(v) => {
+            setSelected([]);
+            const next = new URLSearchParams();
+            if (v === 'prop') next.set('account', v);
+            if (view === 'reports') next.set('view', view);
+            setParams(next, { replace: true });
+          }} />
+      </div>
       <div>
         <Tabs label="Laboratory view" value={view} options={[['projects', 'Projects'], ['reports', 'Reports']]}
           onChange={(v) => set('view', v === 'reports' ? v : '')} />
@@ -124,7 +169,12 @@ export default function LabPage() {
         </div>
       </Card>
 
-      {view === 'reports' ? <Reports projects={data.projects} rows={rows} /> : (
+      {view === 'reports' ? (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          {account === 'prop' && firms && <Challenges projects={projects} rows={rows} firms={firms} />}
+          <Reports projects={mine} rows={rows} />
+        </div>
+      ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           {rows.length > 0 && <Overview rows={rows} />}
           {compared.length >= 2 && (
@@ -136,7 +186,7 @@ export default function LabPage() {
             </Card>
           )}
           {projects.length === 0 ? (
-            <Card><Empty>{data.projects.length ? 'No projects match these filters.' : 'No projects yet. Create one to start recording historical trades.'}</Empty></Card>
+            <Card><Empty>{mine.length ? 'No projects match these filters.' : account === 'prop' ? 'No prop firm projects yet. Create one and choose the firm rules to test against.' : 'No personal account projects yet. Create one to start recording historical trades.'}</Empty></Card>
           ) : (
             <>
               <p className="text-xs text-muted">Tick two to four projects to compare them.</p>
@@ -184,7 +234,7 @@ export default function LabPage() {
                                 <span className="flex min-w-0 items-center gap-2">
                                   <span className="truncate text-xs text-muted">{firm.name}</span><VerdictChip outcome={simulate(firm, projectRows)} />
                                 </span>
-                              ) : <span className="text-xs text-muted">No prop firm test</span>}
+                              ) : <span className="text-xs text-muted">{ACCOUNTS[account]}</span>}
                             </div>
                           </li>
                         );
