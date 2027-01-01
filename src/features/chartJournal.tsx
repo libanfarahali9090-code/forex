@@ -47,7 +47,7 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
       }
       toast('No image copied yet');
     } catch {
-      toast('Press Ctrl+V to paste');
+      toast(canCapture() ? 'Press Ctrl+V to paste' : 'Could not paste. Use Add screenshot.');
     }
   }
 
@@ -63,14 +63,20 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
       </div>
     );
   }
-  // Phones cannot capture the page, so one button adds the screenshot.
+  // Phones cannot capture the page, so they add a screenshot or paste a copied one.
   if (!canCapture()) {
     return (
-      <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent-btn text-sm font-medium text-on-accent">
-        <ImagePlus className="size-5" aria-hidden /> Add screenshot
-        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
-          onChange={(e) => onPick(e.target.files?.[0])} />
-      </label>
+      <div className="grid grid-cols-2 gap-2">
+        <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent-btn text-sm font-medium text-on-accent">
+          <ImagePlus className="size-5" aria-hidden /> Add screenshot
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
+            onChange={(e) => onPick(e.target.files?.[0])} />
+        </label>
+        <button type="button" onClick={paste} aria-label={`Paste ${label}`}
+          className="flex h-12 items-center justify-center gap-2 rounded-lg border border-accent text-sm font-medium">
+          <ClipboardPaste className="size-5" aria-hidden /> Paste image
+        </button>
+      </div>
     );
   }
   return (
@@ -281,7 +287,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       <p className={step}>1. Entry</p>
       <p className="text-xs text-muted">
         {canCapture() ? 'Draw the position box on the chart, choose BUY or SELL, then click Capture chart.'
-          : 'Choose BUY or SELL, take a screenshot showing the red stop loss label, then add it here.'} The prices fill in.
+          : 'Choose BUY or SELL, take a screenshot showing the red stop loss label, then add or paste it here.'} The prices fill in.
       </p>
       <Shot label="entry image" file={images.before} onPick={(f) => pick('before', f)} />
       {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}

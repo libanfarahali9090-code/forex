@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ErrorNote } from '../components/ui';
 import { stopCapture } from '../lib/capture';
+import { stopReader, warmReader } from '../lib/readChart';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import { primaryLink } from './backtest/shared';
@@ -39,9 +40,15 @@ export default function ChartPage() {
       document.removeEventListener('fullscreenchange', sync);
       delete document.body.dataset.fullChart;
       stopCapture();
+      stopReader();
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     };
   }, []);
+
+  // Get the price reader ready while the trader is still taking the picture.
+  useEffect(() => {
+    if (open) void warmReader().catch(() => {});
+  }, [open]);
 
   function toggleFull() {
     void (full ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
