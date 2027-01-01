@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../components/ui';
 import { checkTrade, pipSize, rMultiple, todayIn } from '../lib/stats';
 import StrategyPicker from '../components/StrategyPicker';
-import { alignment, describe, summarise, type Picks } from '../lib/strategy';
+import { alignment, describe } from '../lib/strategy';
 import { canCapture, captureElement } from '../lib/capture';
 import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
@@ -110,7 +110,6 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
   const startDate = [lastDate, today].find((date) => date && inProject(date)) ?? project.start_date;
   const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: startDate, session: '', timeframe: '15M' });
   const [images, setImages] = useState<Images>({});
-  const [picks, setPicks] = useState<Picks>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Kept after a failed upload, so pressing Save again does not create a second record.
@@ -246,7 +245,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
       result: result!,
       r_multiple: r,
       rule_adherence: v.rules === '' ? null : v.rules === 'yes',
-      comments: [moves && describe(moves), summarise(picks), v.comments.trim()].filter(Boolean).join('\n\n').slice(0, 5000) || null,
+      comments: [moves && describe(moves), v.comments.trim()].filter(Boolean).join('\n\n').slice(0, 5000) || null,
     };
     const response = pending
       ? await supabase.from('backtest_trades').update(row).eq('id', pending.id).select().single()
@@ -273,7 +272,6 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
     }
     setPending(undefined);
     setImages({});
-    setPicks({});
     setReading('');
     // Keep the date, session and timeframe for the next trade.
     setV((old) => ({ ...old, ...blank }));
@@ -307,8 +305,8 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
       </div>
 
       <p className={step}>2. Strategy</p>
-      <p className="text-xs text-muted">Choose what you saw, before you record the exit.</p>
-      <StrategyPicker direction={v.direction} scenario={v.setup} onScenario={(setup) => setV((old) => ({ ...old, setup }))} picks={picks} onPicks={setPicks} />
+      <p className="text-xs text-muted">Choose your scenario before you record the exit.</p>
+      <StrategyPicker direction={v.direction} scenario={v.setup} onScenario={(setup) => setV((old) => ({ ...old, setup }))} />
 
       <p className={step}>3. Exit</p>
       <div className="grid grid-cols-2 gap-2">
