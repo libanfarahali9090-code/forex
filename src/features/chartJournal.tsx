@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom';
 import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../components/ui';
 import { checkTrade, pipSize, rMultiple, todayIn } from '../lib/stats';
+import StrategyPicker from '../components/StrategyPicker';
+import { summarise, type Picks } from '../lib/strategy';
 import { canCapture, captureElement } from '../lib/capture';
 import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
@@ -105,6 +107,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
   const toast = useToast();
   const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: today >= project.start_date && today <= project.end_date ? today : project.start_date, session: '', timeframe: '15M' });
   const [images, setImages] = useState<Images>({});
+  const [picks, setPicks] = useState<Picks>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Kept after a failed upload, so pressing Save again does not create a second record.
@@ -237,7 +240,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       result: result!,
       r_multiple: r,
       rule_adherence: v.rules === '' ? null : v.rules === 'yes',
-      comments: v.comments.trim() || null,
+      comments: [summarise(picks), v.comments.trim()].filter(Boolean).join('\n\n').slice(0, 5000) || null,
     };
     const response = pending
       ? await supabase.from('backtest_trades').update(row).eq('id', pending.id).select().single()
@@ -264,6 +267,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
     }
     setPending(undefined);
     setImages({});
+    setPicks({});
     setReading('');
     // Keep the date, session and timeframe for the next trade.
     setV((old) => ({ ...old, ...blank }));
@@ -296,7 +300,11 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
         <Input label="Stop loss" {...price} {...bind('stop')} />
       </div>
 
-      <p className={step}>2. Exit</p>
+      <p className={step}>2. Strategy</p>
+      <p className="text-xs text-muted">Choose what you saw, before you record the exit.</p>
+      <StrategyPicker scenario={v.setup} onScenario={(setup) => setV((old) => ({ ...old, setup }))} picks={picks} onPicks={setPicks} />
+
+      <p className={step}>3. Exit</p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" disabled={!v.target} onClick={() => close(v.target)}>Hit take profit</Button>
         <Button variant="secondary" disabled={!v.stop} onClick={() => close(v.stop)}>Hit stop loss</Button>
@@ -317,7 +325,6 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
           <Input label="Take profit" {...price} required={false} {...bind('target')} />
           <Select label="Timeframe" {...bind('timeframe')}>{TIMEFRAMES.map((t) => <option key={t}>{t}</option>)}</Select>
           <Select label="Session" {...bind('session')}><option value="">Not set</option>{SESSIONS.map((s) => <option key={s}>{s}</option>)}</Select>
-          <Input label="Setup" maxLength={120} {...bind('setup')} />
           <Select label="Followed rules?" {...bind('rules')}><option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option></Select>
           <label className="grid gap-1.5 text-sm font-medium">
             Notes
