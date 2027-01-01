@@ -75,11 +75,74 @@ async function readLabels(worker: Awaited<ReturnType<typeof start>>, file: Blob)
   return texts.join('\n');
 }
 
+/**
+ * On a light chart the labels are only red and green writing, with the price and pips in grey beside it. The
+ * coloured words are found, and the line starting at each is read on its own.
+ */
+async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob) {
+  const image = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(image, 0, 0);
+  const { width, height } = canvas;
+  const p = context.getImageData(0, 0, width, height).data;
+
+  const { PSM } = await import('tesseract.js');
+  // Each crop is one line, and reading it as such keeps the price and pips in order.
+  await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
+  const texts: string[] = [];
+  for (const sign of ['-', '+']) {
+    const marked = new Uint8Array(width * height);
+    for (let i = 0; i < marked.length; i++) {
+      const r = p[i * 4], g = p[i * 4 + 1], b = p[i * 4 + 2];
+      marked[i] = (sign === '-' ? r - Math.max(g, b) : g - r) > 30 ? 1 : 0;
+    }
+    // Letters are small and full of gaps. Candles are solid, so they are left out.
+    const letters = shapes(marked, width, height)
+      .filter((s) => s.h >= 5 && s.h <= 40 && s.w <= s.h * 10 && !(s.h >= 8 && s.count > s.w * s.h * 0.85))
+      .sort((a, b) => a.x - b.x);
+    // Letters close together on one line make a word.
+    const words: (Box & { letters: number })[] = [];
+    for (const l of letters) {
+      const word = words.find((w) => Math.abs(w.y + w.h / 2 - (l.y + l.h / 2)) < w.h / 2 && l.x - (w.x + w.w) < w.h);
+      if (!word) {
+        words.push({ x: l.x, y: l.y, w: l.w, h: l.h, letters: 1 });
+        continue;
+      }
+      const top = Math.min(word.y, l.y);
+      word.h = Math.max(word.y + word.h, l.y + l.h) - top;
+      word.w = Math.max(word.x + word.w, l.x + l.w) - word.x;
+      word.y = top;
+      word.letters++;
+    }
+    for (const word of words.filter((w) => w.w >= w.h * 2.5).sort((a, b) => b.letters - a.letters).slice(0, 5)) {
+      const x = Math.max(0, word.x - word.h);
+      const y = Math.max(0, word.y - Math.round(word.h / 2));
+      // The price and pips follow the amount, within a few times its width.
+      const line = { x, y, w: Math.min(word.w * 6, width - x), h: Math.min(word.h * 2, height - y) };
+      const crop = enlarge(image, line, 1, (r, g, b) => (Math.min(r, g, b) - 60) * 1.4);
+      const text = (await worker.recognize(crop)).data.text.trim();
+      texts.push(/running/i.test(text) ? text : text.replace(/^[^$\d]*\$/, `${sign}$`));
+    }
+  }
+  await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+  return texts.join('\n');
+}
+
 type Box = { x: number; y: number; w: number; h: number };
 
 /** Filled, wide, short boxes among the marked pixels: not a candle, a line or the whole of a dark chart. */
 function filledBoxes(marked: Uint8Array, width: number, height: number, tallest: number) {
-  const boxes: Box[] = [];
+  // A box can be as wide as the picture, like the chart's replay bar.
+  return shapes(marked, width, height)
+    .filter(({ w, h, count }) => w >= 40 && h >= 7 && h <= tallest && w >= h * 2.5 && count >= w * h * 0.55);
+}
+
+/** The joined-up patches of marked pixels. The marks are cleared as they are counted. */
+function shapes(marked: Uint8Array, width: number, height: number) {
+  const found: (Box & { count: number })[] = [];
   for (let start = 0; start < marked.length; start++) {
     if (!marked[start]) continue;
     marked[start] = 0;
@@ -95,12 +158,9 @@ function filledBoxes(marked: Uint8Array, width: number, height: number, tallest:
         if (next >= 0 && next < marked.length && marked[next]) { marked[next] = 0; stack.push(next); }
       }
     }
-    const w = right - left + 1;
-    const h = bottom - top + 1;
-    // A box can be as wide as the picture, like the chart's replay bar.
-    if (w >= 40 && h >= 7 && h <= tallest && w >= h * 2.5 && count >= w * h * 0.55) boxes.push({ x: left, y: top, w, h });
+    found.push({ x: left, y: top, w: right - left + 1, h: bottom - top + 1, count });
   }
-  return boxes;
+  return found;
 }
 
 /** One box, enlarged, with its writing turned dark on light. Shades of grey keep thin digits whole. */
@@ -155,8 +215,8 @@ async function readDateBox(worker: Awaited<ReturnType<typeof start>>, file: Blob
   // The date is on the scale at the bottom, so the lowest boxes are read first.
   const boxes = [...filledBoxes(dark, width, height, 40), ...filledBoxes(grey, width, height, 40)];
   for (const box of boxes.sort((a, b) => b.y - a.y).slice(0, 5)) {
-    // Light writing on the dark box becomes black on white. A grey box left grey can be read as solid black.
-    const crop = enlarge(image, box, shrink, (r, g, b) => (0.299 * r + 0.587 * g + 0.114 * b > 140 ? 0 : 255));
+    // Light writing on the dark box becomes black on white, with shades kept so that a 9 is not read as a 0.
+    const crop = enlarge(image, box, shrink, (r, g, b) => (190 - (0.299 * r + 0.587 * g + 0.114 * b)) * 2.5);
     const date = findDate((await worker.recognize(crop)).data.text);
     if (date) return date;
   }
@@ -201,17 +261,25 @@ export async function readChart(file: Blob, pip: number, direction: 'buy' | 'sel
     return { ...boxed, date, exit: runningExit(labels, boxed) };
   }
 
+  // The same for labels that are only coloured writing.
+  const lines = await readLines(worker, file);
+  const written = parseChartText(lines, pip);
+  if (written) {
+    const date = await readDateBox(worker, file) || findDate((await worker.recognize(await prepare(file, 2400))).data.text);
+    return { ...written, date, exit: runningExit(lines, written) };
+  }
+
   for (const width of [2400, 5000]) {
     const { data } = await worker.recognize(await prepare(file, width));
     const trade = parseChartText(data.text, pip);
-    if (trade) return { ...trade, date: trade.date || await readDateBox(worker, file), exit: runningExit(data.text, trade) };
+    if (trade) return { ...trade, date: await readDateBox(worker, file) || trade.date, exit: runningExit(data.text, trade) };
     // Only the stop label is in the picture: there is no take profit to fill. A "+$" means there is a
     // second label that the quick copy could not read, so the large one is tried first.
     if (width < 5000 && /\+\s*\$/.test(data.text)) continue;
     const partial = parseStopLabel(data.text, pip, direction);
-    if (partial) return { ...partial, date: partial.date || await readDateBox(worker, file), direction, target: null, exit: null };
+    if (partial) return { ...partial, date: await readDateBox(worker, file) || partial.date, direction, target: null, exit: null };
   }
   // The red label read on its own is still good when nothing else was.
-  const stop = parseStopLabel(labels, pip, direction);
-  return stop ? { ...stop, date: await readDateBox(worker, file), direction, target: null, exit: null } : null;
+  const stop = parseStopLabel(labels, pip, direction) ?? parseStopLabel(lines, pip, direction);
+  return stop ? { ...stop, date: await readDateBox(worker, file) || stop.date, direction, target: null, exit: null } : null;
 }

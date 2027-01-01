@@ -38,7 +38,7 @@ const number = (s: string) => Number(s.replace(',', '.'));
 export function parseChartText(text: string, pip: number): ChartTrade | null {
   const labels: Label[] = [];
   // The price and its pips can be read as one line or two.
-  const label = /(?:([-–—+])\s*\$[\d.,]+\s+)?(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi;
+  const label = /(?:([-–—+])\s*\$[\d.,]+\s+)?(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|][pf]s?/gi;
   for (const [, sign, price, pips] of ungroup(text).matchAll(label)) {
     labels.push({ price: number(price), pips: number(pips), sign: !sign ? '' : sign === '+' ? '+' : '-' });
   }
@@ -68,11 +68,11 @@ export function parseChartText(text: string, pip: number): ChartTrade | null {
  * points can be put back, and are only accepted if both labels then give the same entry.
  */
 function repairTarget(text: string, pip: number): ChartTrade | null {
-  const stops = [...text.matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6})[.,](\d{2,5})\s+(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi)];
+  const stops = [...text.matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6})[.,](\d{2,5})\s+(\d{1,5}(?:[.,]\d)?)\s*p[il1|][pf]s?/gi)];
   if (stops.length !== 1) return null;
   const [, whole, decimals, away] = stops[0];
   const stop = number(`${whole}.${decimals}`);
-  for (const [, digits, distance] of text.matchAll(/\+.*?\b(\d{1,6}[.,]?\d{2,5})\s+(\d{1,4}(?:[., ]?\d)?)\s*p[il1|]ps/gi)) {
+  for (const [, digits, distance] of text.matchAll(/\+.*?\b(\d{1,6}[.,]?\d{2,5})\s+(\d{1,4}(?:[., ]?\d)?)\s*p[il1|][pf]s?/gi)) {
     const bare = digits.replace(/[.,]/, '');
     if (bare.length !== whole.length + decimals.length) continue;
     const target = number(`${bare.slice(0, whole.length)}.${bare.slice(whole.length)}`);
@@ -98,7 +98,8 @@ function repairTarget(text: string, pip: number): ChartTrade | null {
  * amount at risk gives the result in R.
  */
 export function runningExit(text: string, trade: ChartTrade): number | null {
-  const risk = text.match(/[-–—]\s*\$\s*([\d,]+\.\d{2})/);
+  // The running amount also has a sign, so it is taken out before looking for the amount at risk.
+  const risk = text.replace(/running\s*[-–—+]\s*\$\s*[\d.,]+/gi, '').match(/[-–—]\s*\$\s*([\d,]+\.\d{2})/);
   const running = text.match(/running\s*([-–—+])\s*\$\s*([\d,]+\.\d{2})/i);
   if (!risk || !running) return null;
   const amount = (s: string) => Number(s.replaceAll(',', ''));
@@ -115,7 +116,7 @@ export type StopLabel = { entry: number; stop: number; date: string };
  * entry is on. The minus sign is required, so a take profit label is never taken for the stop.
  */
 export function parseStopLabel(text: string, pip: number, direction: 'buy' | 'sell'): StopLabel | null {
-  const found = [...ungroup(text).matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|]ps/gi)];
+  const found = [...ungroup(text).matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|][pf]s?/gi)];
   if (found.length !== 1) return null;
   const stop = number(found[0][1]);
   const entry = stop + (direction === 'buy' ? 1 : -1) * number(found[0][2]) * pip;

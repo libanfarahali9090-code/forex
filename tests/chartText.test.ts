@@ -75,3 +75,11 @@ test('reads a date whose year mark was read as a double quote', async () => {
   const { findDate } = await import('../src/lib/chartText.ts');
   assert.equal(findDate('Tue 22 Dec "26 19:45'), '2026-12-22');
 });
+
+test('does not take the running loss for the amount at risk', async () => {
+  const { runningExit } = await import('../src/lib/chartText.ts');
+  const text = 'Running -$26.86\n-$97.58 1.07000 28.7 pips\n+$204.34 1.06112 60.1 pips';
+  const trade = parseChartText(text, 0.0001)!;
+  assert.deepEqual([trade.direction, trade.entry, trade.stop, trade.target], ['sell', 1.06713, 1.07, 1.06112]);
+  assert.equal(runningExit(text, trade), 1.06792);
+});
