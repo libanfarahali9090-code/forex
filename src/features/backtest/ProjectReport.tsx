@@ -6,7 +6,7 @@ import { Card, Empty, Spinner } from '../../components/ui';
 import { computeStats, cumulativeR, groupRows } from '../../lib/stats';
 import { useAuth } from '../auth';
 import { tone } from '../records';
-import { MONTHS, type Row } from './data';
+import type { Row } from './data';
 
 const RChart = lazy(() => import('../RChart'));
 
@@ -35,10 +35,14 @@ function Breakdown({ title, rows, by, name }: { title: string; rows: Row[]; by: 
   );
 }
 
-export default function ProjectReport({ rows }: { rows: Row[] }) {
+export default function ProjectReport({ rows, start }: { rows: Row[]; start: string }) {
   const { theme } = useAuth().profile!;
   const stats = useMemo(() => computeStats(rows), [rows]);
-  const points = useMemo(() => cumulativeR(rows), [rows]);
+  // The curve begins at zero on the backtest's start date.
+  const points = useMemo(() => {
+    const curve = cumulativeR(rows);
+    return curve.length && start < curve[0].time ? [{ time: start, value: 0 }, ...curve] : curve;
+  }, [rows, start]);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-2">
       <Card title="Cumulative R" className="lg:col-span-2">
@@ -52,8 +56,6 @@ export default function ProjectReport({ rows }: { rows: Row[] }) {
           { label: 'Break-even', value: stats.breakeven, color: 'var(--warn)' },
         ]} />
       </Card>
-      <Breakdown title="By month" rows={rows} by={(r) => r.trade_date.slice(0, 7)}
-        name={(key) => `${MONTHS[Number(key.slice(5)) - 1]} ${key.slice(0, 4)}`} />
       <Breakdown title="By scenario or setup" rows={rows} by={(r) => r.setup?.trim() ?? ''} />
       <Breakdown title="By session" rows={rows} by={(r) => r.session ?? ''} />
       <Breakdown title="Buy or sell" rows={rows} by={(r) => r.direction} name={(key) => (key === 'buy' ? 'Buy' : 'Sell')} />

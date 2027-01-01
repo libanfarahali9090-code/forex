@@ -6,7 +6,7 @@ import { Button, Card, Empty, ErrorNote, Modal, Spinner, useToast } from '../../
 import { computeStats } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
-import { ChallengeCard } from './prop';
+import AccountReport from './AccountReport';
 import { deleteProject, fetchRows, HISTORY_RESULTS, type HistoryTrade, type Project, type Row } from './data';
 import ProjectReport from './ProjectReport';
 import { primaryLink, StatusChip } from './shared';
@@ -115,9 +115,9 @@ export default function ProjectPage() {
 
         {tab === 'report' ? (
           <>
-            <ChallengeCard owner={profile.id} projectId={project.id} firmId={project.prop_firm_id ?? null} rows={rows}
-              onChange={(prop_firm_id) => setData({ ...data, project: { ...project, prop_firm_id } })} />
-            {rows.length ? <ProjectReport rows={rows} /> : <Card><Empty>Add records to build the report.</Empty></Card>}
+            <AccountReport project={project} rows={rows}
+              onFirm={(prop_firm_id) => setData({ ...data, project: { ...project, prop_firm_id } })} />
+            {rows.length ? <ProjectReport rows={rows} start={project.start_date} /> : <Card><Empty>Add records to build the report.</Empty></Card>}
           </>
         ) : (
           <section aria-label="Historical records" className="grid gap-3">
