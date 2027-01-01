@@ -1,4 +1,4 @@
-import { Settings2 } from 'lucide-react';
+import { ChartLine, Settings2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, ErrorNote, Select, Spinner } from '../../components/ui';
@@ -91,6 +91,9 @@ export function ChallengeCard({ owner, projectId, firmId, rows, onChange }: {
             </div>
             <Link to="/backtest/propfirms" className="inline-flex h-11 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium md:h-9">
               <Settings2 className="size-4" aria-hidden />{firms.length ? 'Edit rules' : 'Add prop firm rules'}
+            </Link>
+            <Link to={`/chart?project=${projectId}`} className="inline-flex h-11 items-center gap-2 rounded-md bg-accent-btn px-3 text-sm font-medium text-on-accent md:h-9">
+              <ChartLine className="size-4" aria-hidden />Backtest on chart
             </Link>
             {outcome && <span className="pb-2.5 md:pb-1.5"><VerdictChip outcome={outcome} /></span>}
           </div>

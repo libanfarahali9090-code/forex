@@ -36,6 +36,10 @@ export type Phase = {
   from: string;
   to: string;
   reason: string;
+  /** The balance at which the phase would be lost. */
+  floor: number;
+  /** Money lost so far on the latest traded day, which is `to`. */
+  dayLoss: number;
 };
 
 export type Outcome = { status: 'passed' | 'failed' | 'active' | 'funded'; phases: Phase[]; balance: number };
@@ -59,7 +63,7 @@ export function simulate(rules: Rules, rows: Trade[]): Outcome {
   let balance = size;
   for (let index = 0; index < labels.length; index++) {
     const target = rules.targets.length ? Number(rules.targets[index]) : null;
-    const phase: Phase = { label: labels[index], target, status: 'active', profit: 0, worstDay: 0, maxDrop: 0, days: 0, bestDayShare: null, trades: 0, from: '', to: '', reason: '' };
+    const phase: Phase = { label: labels[index], target, status: 'active', profit: 0, worstDay: 0, maxDrop: 0, days: 0, bestDayShare: null, trades: 0, from: '', to: '', reason: '', floor: size - pct(rules.max_loss_pct), dayLoss: 0 };
     phases.push(phase);
     balance = size;
     let peak = size;
@@ -99,6 +103,9 @@ export function simulate(rules: Rules, rows: Trade[]): Outcome {
       if (rules.drawdown !== 'static' && rules.locks_at_start) floor = Math.min(floor, size);
       phase.maxDrop = round(Math.max(phase.maxDrop, (rules.drawdown === 'static' ? size : peak) - balance));
       if (rules.drawdown === 'trade') peak = Math.max(peak, balance);
+      phase.dayLoss = round(Math.max(0, dayStart - balance));
+      phase.floor = (rules.drawdown === 'static' ? size : peak) - pct(rules.max_loss_pct);
+      if (rules.drawdown !== 'static' && rules.locks_at_start) phase.floor = Math.min(phase.floor, size);
 
       // A qualifying day has the required profit. With no requirement, any traded day counts.
       const needed = pct(rules.min_day_profit_pct);

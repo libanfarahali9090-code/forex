@@ -9,10 +9,10 @@ import { canCapture, captureElement } from '../lib/capture';
 import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
-import { analyse, fetchRows, SESSIONS, setScreenshot, type Analysis, type HistoryTrade, type Project } from './backtest/data';
+import { analyse, fetchRows, SESSIONS, setScreenshot, type Analysis, type HistoryTrade, type Project, type Row } from './backtest/data';
 import { checkImage, TIMEFRAMES, type Kind } from './journal/data';
 
-type Data = { project: Project; analysis: Analysis; recent: HistoryTrade[] };
+type Data = { project: Project; analysis: Analysis; recent: HistoryTrade[]; rows: Row[] };
 type Images = Partial<Record<Kind, File>>;
 
 /** One image: capture the chart with a click. Pasting and choosing a file still work. */
@@ -367,7 +367,7 @@ export function useJournal(projectId?: string) {
       if (project.error || recent.error) throw project.error ?? recent.error;
       if (isStale()) return;
       setFailed(false);
-      setData({ project: project.data as Project, analysis: analyse(rows), recent: recent.data as HistoryTrade[] });
+      setData({ project: project.data as Project, analysis: analyse(rows), recent: recent.data as HistoryTrade[], rows });
     } catch {
       if (!isStale()) setFailed(true);
     }

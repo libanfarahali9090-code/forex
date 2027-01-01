@@ -62,3 +62,13 @@ test('no records, and open records are ignored', () => {
   assert.equal(o.status, 'active');
   assert.equal(o.balance, 10_000);
 });
+
+test('reports the loss floor and the latest day loss', () => {
+  const rules = { ...TEMPLATES[0] };
+  const phase = simulate(rules, [
+    { trade_date: '2026-03-02', r_multiple: 2, result: 'win' },
+    { trade_date: '2026-03-03', r_multiple: -1, result: 'loss' },
+  ]).phases.at(-1)!;
+  assert.equal(phase.floor, 90_000);
+  assert.equal(phase.dayLoss, 1000);
+});
