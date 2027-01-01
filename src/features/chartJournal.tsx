@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../components/ui';
 import { checkTrade, pipSize, rMultiple, todayIn } from '../lib/stats';
 import StrategyPicker from '../components/StrategyPicker';
-import { summarise, type Picks } from '../lib/strategy';
+import { alignment, describe, summarise, type Picks } from '../lib/strategy';
 import { canCapture, captureElement } from '../lib/capture';
 import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
@@ -213,6 +213,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
     ? Math.round(((Number(v.exit) - Number(v.entry)) * (v.direction === 'buy' ? 1 : -1) / pipSize(project.instrument)) * 10) / 10
     : null;
   const result = r === null ? null : r > 0 ? 'win' : r < 0 ? 'loss' : 'breakeven';
+  const moves = alignment(v.setup, v.direction);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -240,7 +241,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       result: result!,
       r_multiple: r,
       rule_adherence: v.rules === '' ? null : v.rules === 'yes',
-      comments: [summarise(picks), v.comments.trim()].filter(Boolean).join('\n\n').slice(0, 5000) || null,
+      comments: [moves && describe(moves), summarise(picks), v.comments.trim()].filter(Boolean).join('\n\n').slice(0, 5000) || null,
     };
     const response = pending
       ? await supabase.from('backtest_trades').update(row).eq('id', pending.id).select().single()
@@ -302,7 +303,7 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
 
       <p className={step}>2. Strategy</p>
       <p className="text-xs text-muted">Choose what you saw, before you record the exit.</p>
-      <StrategyPicker scenario={v.setup} onScenario={(setup) => setV((old) => ({ ...old, setup }))} picks={picks} onPicks={setPicks} />
+      <StrategyPicker direction={v.direction} scenario={v.setup} onScenario={(setup) => setV((old) => ({ ...old, setup }))} picks={picks} onPicks={setPicks} />
 
       <p className={step}>3. Exit</p>
       <div className="grid grid-cols-2 gap-2">

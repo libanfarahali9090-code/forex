@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { countPicks, MODULES, SCENARIOS, toggle, type Picks } from '../lib/strategy';
+import { alignment, countPicks, describe, MODULES, SCENARIOS, TIMEFRAMES, toggle, type Picks } from '../lib/strategy';
 
-type Props = { scenario: string; onScenario: (s: string) => void; picks: Picks; onPicks: (p: Picks) => void };
+type Props = { direction: 'buy' | 'sell'; scenario: string; onScenario: (s: string) => void; picks: Picks; onPicks: (p: Picks) => void };
 
 const pill = (on: boolean) => `min-h-9 rounded-full border px-3 text-[13px] leading-tight ${on ? 'border-accent bg-accent-btn font-medium text-on-accent' : 'border-line'}`;
 
@@ -10,7 +10,7 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 }
 
 /** The trader's strategy as tap-to-choose options: small tiles, with one section's options shown at a time. */
-export default function StrategyPicker({ scenario, onScenario, picks, onPicks }: Props) {
+export default function StrategyPicker({ direction, scenario, onScenario, picks, onPicks }: Props) {
   const [open, setOpen] = useState('');
   const current = MODULES.find((m) => m.title === open);
   return (
@@ -27,6 +27,26 @@ export default function StrategyPicker({ scenario, onScenario, picks, onPicks }:
           );
         })}
       </div>
+
+      {alignment(scenario, direction) && (
+        <div className="grid gap-1" aria-live="polite">
+          {(['buy', 'sell'] as const).map((side) => {
+            const moves = alignment(scenario, side)!;
+            const on = side === direction;
+            return (
+              <div key={side} aria-current={on || undefined} aria-label={`${side}: ${describe(moves)}`}
+                className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 ${on ? 'border-accent bg-accent/10' : 'border-line opacity-60'}`}>
+                <span aria-hidden className="w-8 text-[11px] font-bold uppercase">{side}</span>
+                {TIMEFRAMES.map((t, i) => (
+                  <span key={t} aria-hidden className="flex-1 text-center text-xs whitespace-nowrap">
+                    {t} <b className={moves[i] === 'Up' ? 'text-success' : 'text-danger'}>{moves[i] === 'Up' ? '▲ Up' : '▼ Down'}</b>
+                  </span>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       <div className="grid grid-cols-3 gap-1.5">
         {MODULES.map((m) => {
