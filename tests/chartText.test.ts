@@ -99,5 +99,13 @@ test('takes the exit from a finished trade', async () => {
   const trade = { direction: 'sell' as const, entry: 1.06936, stop: 1.07168, target: 1.06468, date: '' };
   assert.equal(finishedExit('Won +$201.24', trade), 1.06468);
   assert.equal(finishedExit('Lost -$99.76', trade), 1.07168);
+  assert.equal(finishedExit('Von +$204.34', trade), 1.06468);
   assert.equal(finishedExit('0.43 lots', trade), null);
+});
+
+test('ignores a running amount that would put price past the stop or take profit', async () => {
+  const { runningExit } = await import('../src/lib/chartText.ts');
+  const trade = { direction: 'sell' as const, entry: 1.06713, stop: 1.07, target: 1.06112, date: '' };
+  assert.equal(runningExit('-$97.58\nRunning +$150.20', trade), 1.06271);
+  assert.equal(runningExit('-$97.58\nRunning +$1850.20', trade), null);
 });

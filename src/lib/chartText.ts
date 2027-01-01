@@ -97,7 +97,8 @@ function repairTarget(text: string, pip: number): ChartTrade | null {
 
 /** A finished trade says "Won" or "Lost" in the position box: it left at take profit or at the stop. */
 export function finishedExit(text: string, trade: ChartTrade): number | null {
-  const won = /\bw[o0]n\s*\+/i.test(text);
+  // Small writing often turns the W of "Won" into a V.
+  const won = /\b(?:w|v{1,2})[o0]n\s*\+/i.test(text);
   const lost = /\bl[o0]st\s*[-–—]/i.test(text);
   return won === lost ? null : won ? trade.target : trade.stop;
 }
@@ -115,6 +116,9 @@ export function runningExit(text: string, trade: ChartTrade): number | null {
   if (!amount(risk[1])) return null;
   const r = ((running[1] === '+' ? 1 : -1) * amount(running[2])) / amount(risk[1]);
   const exit = trade.entry + (trade.direction === 'buy' ? 1 : -1) * r * Math.abs(trade.entry - trade.stop);
+  // A running trade is still between its stop and take profit, so anything outside them was misread.
+  const slack = Math.abs(trade.target - trade.stop) * 0.02;
+  if (exit < Math.min(trade.stop, trade.target) - slack || exit > Math.max(trade.stop, trade.target) + slack) return null;
   return Number(exit.toFixed(5));
 }
 

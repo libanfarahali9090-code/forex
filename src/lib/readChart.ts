@@ -124,7 +124,8 @@ async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob, 
       const line = { x, y, w: Math.min(word.w * 6, width - x), h: Math.min(word.h * 2, height - y) };
       const crop = enlarge(image, line, 1, (r, g, b) => 255 - (255 - Math.min(r, g, b)) * contrast);
       const text = (await worker.recognize(crop)).data.text.trim();
-      texts.push(/running/i.test(text) ? text : text.replace(/^[^$\d]*\$/, `${sign}$`));
+      // The words say what happened to the trade, so a line that has them is kept as it is.
+      texts.push(/running|[wv][o0]n|l[o0]st/i.test(text) ? text : text.replace(/^[^$\d]*\$/, `${sign}$`));
     }
   }
   await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
