@@ -303,12 +303,11 @@ export default function Layout() {
   return (
     <div className="flex min-h-dvh">
       {expanded && (
-        <>
-          <div className="hidden w-21 shrink-0 md:block lg:hidden" />
-          <div aria-hidden onClick={() => setExpanded(false)} className="fixed inset-0 z-20 hidden bg-black/60 md:block lg:hidden" />
-        </>
+        <div aria-hidden onClick={() => setExpanded(false)} className="fixed inset-0 z-20 hidden bg-black/60 md:block lg:hidden" />
       )}
-      <aside className={`print:hidden top-0 hidden h-dvh shrink-0 py-3 pl-3 md:block ${expanded ? 'fixed left-[env(safe-area-inset-left)] z-30 w-72' : `sticky z-10 ${compact ? 'w-21' : 'w-21 lg:w-72'}`}`}>
+      {/* The menu is pinned to the window; this keeps its place beside the page. */}
+      <div aria-hidden className={`print:hidden hidden shrink-0 md:block ${compact ? 'w-21' : 'w-21 lg:w-72'}`} />
+      <aside className={`print:hidden fixed inset-y-0 left-[env(safe-area-inset-left)] hidden py-3 pl-3 md:block ${expanded ? 'z-30 w-72' : `z-10 ${compact ? 'w-21' : 'w-21 lg:w-72'}`}`}>
         <div className={panel}>
           <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
             aria-label={expanded ? 'Close sidebar' : 'Open sidebar'} className={`tap flex lg:hidden ${edge}`}>
