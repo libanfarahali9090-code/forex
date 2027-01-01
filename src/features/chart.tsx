@@ -1,11 +1,12 @@
 import { ArrowLeft, ExternalLink, Maximize, Minimize, NotebookPen, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ErrorNote } from '../components/ui';
 import { stopCapture } from '../lib/capture';
 import { stopReader, warmReader } from '../lib/readChart';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './auth';
+import { ChallengePanel, ChallengeStrip, useChallenge } from './backtest/ChartChallenge';
 import { primaryLink } from './backtest/shared';
 import { Results, TradePanel, useJournal } from './chartJournal';
 
@@ -16,8 +17,10 @@ export default function ChartPage() {
   const owner = useAuth().profile!.id;
   const [projects, setProjects] = useState<{ id: string; name: string }[]>();
   const [failed, setFailed] = useState(false);
+  // A project page can open the chart on itself.
+  const asked = useSearchParams()[0].get('project');
   const [chosen, setChosen] = useState('');
-  const project = chosen || projects?.[0]?.id;
+  const project = chosen || (projects?.find((p) => p.id === asked) ?? projects?.[0])?.id;
 
   useEffect(() => {
     void supabase.from('backtest_projects').select('id, name').eq('owner_id', owner).neq('status', 'archived')
@@ -26,6 +29,7 @@ export default function ChartPage() {
   }, [owner]);
 
   const journal = useJournal(project);
+  const challenge = useChallenge(journal);
   // The trade panel stays mounted while closed, so typed prices and images are kept.
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState(false);
@@ -82,6 +86,7 @@ export default function ChartPage() {
         </button>
       </div>
       <ErrorNote>{failed && 'Could not load your backtest projects.'}</ErrorNote>
+      <ChallengeStrip challenge={challenge} onOpen={() => setOpen(true)} />
       <div className="relative min-h-0 flex-1">
         <iframe
           src={CHART_URL} title="Global Charts View"
@@ -100,6 +105,7 @@ export default function ChartPage() {
             </button>
           </div>
           <div className="relative grid min-h-0 flex-1 content-start gap-3 overflow-y-auto p-3">
+            {project && <ChallengePanel challenge={challenge} />}
             {project ? <TradePanel journal={journal} /> : projects && !failed && (
               <Link to="/backtest/new" className={primaryLink}>Create a backtest project to journal trades</Link>
             )}
