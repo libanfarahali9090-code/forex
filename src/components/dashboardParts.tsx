@@ -3,6 +3,9 @@ import { ArrowRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../features/auth';
+import { tone } from '../features/records';
+import { maxDrawdown, type Stats, type StatRow } from '../lib/stats';
+import { eyebrow, signed } from './tradeViews';
 
 const primary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md border border-transparent bg-accent-btn px-4 text-sm font-medium text-on-accent hover:brightness-110 md:h-9';
 const secondary = 'inline-flex h-11 items-center justify-center gap-2 rounded-md border border-line bg-card px-4 text-sm font-medium hover:bg-bg-2 md:h-9';
@@ -50,6 +53,34 @@ export function Panel({ title, note, link, children, className = '' }: {
         )}
       </div>
       <div className="flex-1 p-4 md:px-5">{children}</div>
+    </section>
+  );
+}
+
+/** The period's headline figures as a row of tiles, with the net result leading. */
+export function Figures({ stats, rows }: { stats: Stats; rows: StatRow[] }) {
+  const drawdown = maxDrawdown(rows);
+  const tiles: [string, string, string][] = [
+    ['Win rate', stats.winRate === null ? '—' : `${stats.winRate}%`, `${stats.wins} of ${stats.wins + stats.losses + stats.breakeven} closed`],
+    ['Average', signed(stats.averageR), 'per closed record'],
+    ['Profit factor', stats.profitFactor === null ? '—' : String(stats.profitFactor), 'gains ÷ losses'],
+    ['Largest drawdown', `${drawdown}R`, 'from a peak'],
+  ];
+  const tile = 'min-w-0 rounded-xl border border-line bg-card p-4 shadow-card';
+  return (
+    <section aria-label="Results" className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-6">
+      <div className={`col-span-2 ${tile}`}>
+        <p className={eyebrow}>Net result</p>
+        <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone(stats.netR)}`}>{signed(stats.netR)}</p>
+        <p className="text-xs text-muted">{stats.total} record{stats.total === 1 ? '' : 's'} · {stats.wins} won, {stats.losses} lost, {stats.breakeven} even</p>
+      </div>
+      {tiles.map(([label, value, note]) => (
+        <dl key={label} className={tile}>
+          <dt className={eyebrow}>{label}</dt>
+          <dd className="truncate text-2xl font-semibold tabular-nums">{value}</dd>
+          <dd className="truncate text-xs text-muted">{note}</dd>
+        </dl>
+      ))}
     </section>
   );
 }

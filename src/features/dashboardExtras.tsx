@@ -1,7 +1,8 @@
 // Dashboard cards for announcements, goals and study reminders.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, Empty, ErrorNote, Spinner } from '../components/ui';
+import { Panel } from '../components/dashboardParts';
+import { Empty, ErrorNote, Spinner } from '../components/ui';
 import { todayIn } from '../lib/stats';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
@@ -22,7 +23,7 @@ export function Announcements() {
 
   if (!items.length) return null;
   return (
-    <Card title="Announcements">
+    <Panel title="Announcements">
       <ul className="divide-y divide-line">
         {items.map((a) => (
           <li key={a.id} className="py-2 text-sm break-words">
@@ -31,7 +32,7 @@ export function Announcements() {
           </li>
         ))}
       </ul>
-    </Card>
+    </Panel>
   );
 }
 
@@ -60,21 +61,27 @@ export function GoalsAndReminders() {
   const state = failed ? <ErrorNote>Could not load your goals.</ErrorNote> : !data ? <Spinner /> : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Personal goals">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+      <Panel title="Personal goals" link={{ to: '/goals', label: 'Open goals' }}>
         {state ?? (personal.length === 0 ? <Empty>No open goals.</Empty> : (
           <ul className="grid gap-3 text-sm">
             {personal.map((g) => (
-              <li key={g.id} className="flex justify-between gap-3">
-                <span className="min-w-0 truncate">{g.title}</span>
-                <span className="text-muted tabular-nums">{g.target ? `${percent(g)}%` : 'Open'}</span>
+              <li key={g.id} className="grid gap-1.5">
+                <span className="flex justify-between gap-3">
+                  <span className="min-w-0 truncate">{g.title}</span>
+                  <span className="text-muted tabular-nums">{g.target ? `${percent(g)}%` : 'Open'}</span>
+                </span>
+                {Boolean(g.target) && (
+                  <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-bg">
+                    <span className="block h-full rounded-full bg-accent-btn" style={{ width: `${Math.min(100, percent(g))}%` }} />
+                  </span>
+                )}
               </li>
             ))}
           </ul>
         ))}
-        <Link to="/goals" className="mt-2 inline-block py-2 text-sm text-accent tap">Open goals</Link>
-      </Card>
-      <Card title="Study reminders">
+      </Panel>
+      <Panel title="Study reminders">
         {state ?? (!due.length && !checklist && !data!.reading.length ? <Empty>Nothing due this week.</Empty> : (
           <ul className="grid gap-2 text-sm">
             {due.map((g) => (
@@ -91,7 +98,7 @@ export function GoalsAndReminders() {
             ))}
           </ul>
         ))}
-      </Card>
+      </Panel>
     </div>
   );
 }

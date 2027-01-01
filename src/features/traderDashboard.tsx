@@ -2,8 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, ChartLine, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import Donut from '../components/Donut';
-import { DashboardHeader, Panel } from '../components/dashboardParts';
-import { ResultsCard } from '../components/tradeViews';
+import { DashboardHeader, Figures, Panel } from '../components/dashboardParts';
 import { Empty, ErrorNote, Input, Spinner } from '../components/ui';
 import { computeStats, cumulativeR, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
 import { formatDate, supabase } from '../lib/supabase';
@@ -41,21 +40,22 @@ function BacktestProgress() {
   return (
     <Panel title="Backtesting" note="Historical simulation" link={{ to: '/backtest', label: 'Laboratory' }}>
       {failed ? <ErrorNote>Could not load backtesting progress.</ErrorNote> : !data ? <Spinner /> : (
-        <div className="grid gap-3">
-          {data.map((a) => (
-            <section key={a.account} aria-label={a.account}>
-              <h3 className="mb-1.5 text-xs font-semibold text-muted">{a.account}</h3>
-              <dl className="grid grid-cols-3 gap-2 text-center">
-                {a.tiles.map(([label, value]) => (
-                  <div key={label} className="min-w-0 rounded-lg bg-bg px-1 py-2.5">
-                    <dt className="text-xs text-muted">{label}</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-xs text-muted">
+              <th className="pb-1 text-left font-medium">Account</th>
+              {data[0].tiles.map(([label]) => <th key={label} className="pb-1 pl-2 text-right font-medium">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((a) => (
+              <tr key={a.account} className="border-t border-line">
+                <th scope="row" className="py-2.5 text-left font-medium">{a.account}</th>
+                {a.tiles.map(([label, value]) => <td key={label} className="pl-2 text-right text-base font-semibold tabular-nums">{value}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </Panel>
   );
@@ -138,8 +138,14 @@ export default function TraderDashboard() {
   }, [profile.id]);
 
   const stats = useMemo(() => computeStats(data?.rows ?? []), [data]);
-  const points = useMemo(() => cumulativeR(data?.rows ?? []), [data]);
-    return (
+  const points = useMemo(() => {
+    const line = cumulativeR(data?.rows ?? []);
+    if (!line.length) return line;
+    // Start at zero the day before, so that even one record draws a line.
+    const start = new Date(Date.parse(line[0].time) - 86_400_000).toISOString().slice(0, 10);
+    return [{ time: start, value: 0 }, ...line];
+  }, [data]);
+  return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
       <DashboardHeader actions={[
         { to: '/journal/new', label: 'New record', icon: <Plus className="size-4" aria-hidden /> },
@@ -165,7 +171,7 @@ export default function TraderDashboard() {
       <ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote>
       {!data || (data.key !== key && !error) ? <Spinner /> : (
         <>
-          <ResultsCard stats={stats} rows={data.rows} noun="record" />
+          <Figures stats={stats} rows={data.rows} />
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
             <Panel title="Performance" note="Cumulative R from your demo journal" link={{ to: '/reports', label: 'Reports' }} className="xl:col-span-2">
               {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
@@ -183,7 +189,8 @@ export default function TraderDashboard() {
         </>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-3">
-        <Panel title="Recent records" link={{ to: '/journal', label: 'Journal' }} className="xl:col-span-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:col-span-2">
+        <Panel title="Recent records" link={{ to: '/journal', label: 'Journal' }}>
           {!recent ? <Spinner /> : recent.length === 0 ? (
             <Empty>Nothing recorded yet. <Link to="/journal/new" className="text-accent">Add your first record</Link></Empty>
           ) : (
@@ -205,12 +212,13 @@ export default function TraderDashboard() {
             </ul>
           )}
         </Panel>
+          <GoalsAndReminders />
+        </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
           <BacktestProgress />
           <RecentAnalysis />
         </div>
       </div>
-      <GoalsAndReminders />
     </div>
   );
 }
