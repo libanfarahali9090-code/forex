@@ -101,11 +101,14 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
 
 const blank = { entry: '', stop: '', exit: '', target: '', setup: '', comments: '', rules: '' };
 
-function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => void }) {
+function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate?: string; onSaved: () => void }) {
   const { id: owner, timezone } = useAuth().profile!;
   const today = todayIn(timezone);
   const toast = useToast();
-  const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: today >= project.start_date && today <= project.end_date ? today : project.start_date, session: '', timeframe: '15M' });
+  const inProject = (date: string) => date >= project.start_date && date <= project.end_date;
+  // Backtesting carries on from the last trade saved, unless the entry image shows another date.
+  const startDate = [lastDate, today].find((date) => date && inProject(date)) ?? project.start_date;
+  const [v, setV] = useState({ ...blank, direction: 'buy' as 'buy' | 'sell', date: startDate, session: '', timeframe: '15M' });
   const [images, setImages] = useState<Images>({});
   const [picks, setPicks] = useState<Picks>({});
   const [busy, setBusy] = useState(false);
@@ -172,13 +175,15 @@ function QuickTrade({ project, onSaved }: { project: Project; onSaved: () => voi
       if (!trade) return setReading('Could not read the prices. Show the red stop loss label in the picture, or type them.');
       setV((old) => ({
         ...old, direction: trade.direction, entry: trade.entry.toFixed(5), stop: trade.stop.toFixed(5),
-        target: trade.target?.toFixed(5) ?? '', date: trade.date || old.date,
+        target: trade.target?.toFixed(5) ?? '', date: inProject(trade.date) ? trade.date : old.date,
       }));
+      const dated = inProject(trade.date) ? ` Date: ${formatDate(trade.date)}.`
+        : trade.date ? ` The date in the picture (${formatDate(trade.date)}) is outside this project.` : ' No date in the picture, so check it.';
       if (trade.target === null) {
         fromStop.current = { entry: trade.entry.toFixed(5), stop: trade.stop.toFixed(5) };
-        return setReading(`Filled entry and stop loss for a ${trade.direction}. Check that BUY or SELL is right.`);
+        return setReading(`Filled entry and stop loss for a ${trade.direction}. Check that BUY or SELL is right.${dated}`);
       }
-      setReading(`Filled ${trade.direction}, entry, stop loss and take profit. Please check them.`);
+      setReading(`Filled ${trade.direction}, entry, stop loss and take profit. Please check them.${dated}`);
     } catch {
       if (latest.current === file) setReading('Could not read the image. Type the prices instead.');
     }
@@ -382,7 +387,7 @@ export function TradePanel({ journal }: { journal: ReturnType<typeof useJournal>
   const { data, failed, reload } = journal;
   if (failed) return <ErrorNote>Could not load this project.</ErrorNote>;
   if (!data) return <Spinner />;
-  return <QuickTrade key={data.project.id} project={data.project} onSaved={() => void reload()} />;
+  return <QuickTrade key={data.project.id} project={data.project} lastDate={data.recent[0]?.historical_date} onSaved={() => void reload()} />;
 }
 
 export function Results({ journal: { data } }: { journal: ReturnType<typeof useJournal> }) {

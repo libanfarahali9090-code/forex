@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseChartText } from '../src/lib/chartText.ts';
+import { findDate, parseChartText } from '../src/lib/chartText.ts';
 
 test('reads a short position from its two labels', () => {
   const text = '-$98.82 1.07150 12.2 pips\n0.81 lots 1:3.16\n+$312.66 1.06642 38.6 pips\n12/22/2026 07:45 PM';
@@ -39,4 +39,19 @@ test('works out the entry from the stop label alone', async () => {
   assert.deepEqual(parseStopLabel(text, 0.0001, 'sell'), { stop: 1.64068, entry: 1.6375, date: '' });
   assert.equal(parseStopLabel(text, 0.0001, 'buy')?.entry, 1.64386);
   assert.equal(parseStopLabel('+$312.66 1.06642 38.6 pips', 0.0001, 'sell'), null);
+});
+
+test('finds the date in the ways charts write it', () => {
+  assert.equal(findDate("Tue 14 Jan '25 10:15"), '2025-01-14');
+  assert.equal(findDate('3 March 2025'), '2025-03-03');
+  assert.equal(findDate('2025-02-07 09:00'), '2025-02-07');
+  assert.equal(findDate('01/14/2025'), '2025-01-14');
+  assert.equal(findDate("14 Jan '25 ... 16 Jan '25"), '');
+  assert.equal(findDate('31 Feb 2025'), '');
+  assert.equal(findDate('14 Jan 10:15 1.6375'), '');
+});
+
+test('reads the stop label when a side scale price falls in the middle of it', async () => {
+  const { parseStopLabel } = await import('../src/lib/chartText.ts');
+  assert.equal(parseStopLabel('-$99.52 1.64068\n\n1.64100\n\n31.8 pips', 0.0001, 'sell')?.entry, 1.6375);
 });
