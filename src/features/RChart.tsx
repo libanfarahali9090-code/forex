@@ -1,7 +1,10 @@
 import { BaselineSeries, ColorType, createChart } from 'lightweight-charts';
 import { useEffect, useRef } from 'react';
 
-export default function RChart({ points, theme }: { points: { time: string; value: number }[]; theme: string }) {
+const inR = (v: number) => `${v.toFixed(1)}R`;
+type Props = { points: { time: string; value: number }[]; theme: string; base?: number; format?: (v: number) => string; label?: string };
+
+export default function RChart({ points, theme, base = 0, format = inR, label = 'Cumulative R' }: Props) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -18,20 +21,20 @@ export default function RChart({ points, theme }: { points: { time: string; valu
       handleScale: false,
     });
     const series = chart.addSeries(BaselineSeries, {
-      baseValue: { type: 'price', price: 0 },
+      baseValue: { type: 'price', price: base },
       topLineColor: color('--accent'),
       bottomLineColor: color('--danger'),
       topFillColor1: `${color('--accent')}40`,
       topFillColor2: `${color('--accent')}05`,
       bottomFillColor1: `${color('--danger')}05`,
       bottomFillColor2: `${color('--danger')}40`,
-      priceFormat: { type: 'custom', formatter: (v: number) => `${v.toFixed(1)}R`, minMove: 0.01 },
+      priceFormat: { type: 'custom', formatter: format, minMove: 0.01 },
       pointMarkersVisible: points.length < 40,
     });
     series.setData(points);
     chart.timeScale().fitContent();
     return () => chart.remove();
-  }, [points, theme]);
+  }, [points, theme, base, format]);
 
-  return <div ref={ref} className="h-56 w-full min-w-0 md:h-72" role="img" aria-label={`Cumulative R, currently ${points.at(-1)?.value ?? 0}R`} />;
+  return <div ref={ref} className="h-56 w-full min-w-0 md:h-72" role="img" aria-label={`${label}, currently ${format(points.at(-1)?.value ?? base)}`} />;
 }
