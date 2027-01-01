@@ -64,33 +64,42 @@ export function parseChartText(text: string, pip: number): ChartTrade | null {
 }
 
 /**
- * Small writing can lose its decimal points, most often on the take profit label. With a clear stop label the
- * points can be put back, and are only accepted if both labels then give the same entry.
+ * Small writing can lose its decimal points: "1.06468 46.8 pips" is read as "106468 468 pips". The points are
+ * put back only where both labels then give the same entry, and only one such answer exists.
  */
 function repairTarget(text: string, pip: number): ChartTrade | null {
-  const stops = [...text.matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6})[.,](\d{2,5})\s+(\d{1,5}(?:[.,]\d)?)\s*p[il1|][pf]s?/gi)];
-  if (stops.length !== 1) return null;
-  const [, whole, decimals, away] = stops[0];
-  const stop = number(`${whole}.${decimals}`);
-  for (const [, digits, distance] of text.matchAll(/\+.*?\b(\d{1,6}[.,]?\d{2,5})\s+(\d{1,4}(?:[., ]?\d)?)\s*p[il1|][pf]s?/gi)) {
-    const bare = digits.replace(/[.,]/, '');
-    if (bare.length !== whole.length + decimals.length) continue;
-    const target = number(`${bare.slice(0, whole.length)}.${bare.slice(whole.length)}`);
-    const pips = number(distance.replace(' ', '.'));
-    const side = target < stop ? -1 : 1; // +1 when the take profit is above the stop: a buy.
-    const entry = stop + side * number(away) * pip;
-    for (const reward of [pips, pips / 10]) {
-      if (Math.abs(target - side * reward * pip - entry) > pip * 0.6) continue;
-      return {
-        direction: side === 1 ? 'buy' : 'sell',
-        entry: Number(((entry + target - side * reward * pip) / 2).toFixed(5)),
-        stop,
-        target,
-        date: findDate(text),
-      };
+  const places = Math.round(-Math.log10(pip));
+  // The chart writes a price with one more decimal than a pip.
+  const price = (s: string) => /[.,]/.test(s) ? number(s) : Number(s) / 10 ** (places + 1);
+  const distances = (s: string) => /[., ]/.test(s) ? [number(s.replace(' ', '.'))] : [Number(s), Number(s) / 10];
+  const end = String.raw`\s*p[il1|p][pfs]s?`;
+  const stops = [...text.matchAll(new RegExp(String.raw`[-–—]\s*[$sS]?[\d.,]*\d\s+(\d{1,6}(?:[.,]\d{2,5})?)\s+(\d{1,5}(?:[.,]\d)?)` + end, 'gi'))];
+  const targets = [...text.matchAll(new RegExp(String.raw`\+.*?\b(\d{1,6}[.,]?\d{2,5})\s+(\d{1,4}(?:[., ]?\d)?)` + end, 'gi'))];
+  const found = new Map<string, ChartTrade>();
+  for (const [, stopText, riskText] of stops) {
+    for (const [, targetText, rewardText] of targets) {
+      const stop = price(stopText);
+      const target = price(targetText);
+      {
+        const side = target < stop ? -1 : 1; // +1 when the take profit is above the stop: a buy.
+        for (const risk of distances(riskText)) for (const reward of distances(rewardText)) {
+          const fromStop = stop + side * risk * pip;
+          const fromTarget = target - side * reward * pip;
+          if (Math.abs(fromStop - fromTarget) > pip * 0.6) continue;
+          const entry = Number(((fromStop + fromTarget) / 2).toFixed(5));
+          found.set(`${entry} ${stop} ${target}`, { direction: side === 1 ? 'buy' : 'sell', entry, stop, target, date: findDate(text) });
+        }
+      }
     }
   }
-  return null;
+  return found.size === 1 ? [...found.values()][0] : null;
+}
+
+/** A finished trade says "Won" or "Lost" in the position box: it left at take profit or at the stop. */
+export function finishedExit(text: string, trade: ChartTrade): number | null {
+  const won = /\bw[o0]n\s*\+/i.test(text);
+  const lost = /\bl[o0]st\s*[-–—]/i.test(text);
+  return won === lost ? null : won ? trade.target : trade.stop;
 }
 
 /**
@@ -117,7 +126,7 @@ export type StopLabel = { entry: number; stop: number; date: string };
  */
 export function parseStopLabel(text: string, pip: number, direction: 'buy' | 'sell'): StopLabel | null {
   const found = [...ungroup(text).matchAll(/[-–—]\s*\$[\d.,]+\s+(\d{1,6}[.,]\d{2,5})\s+(?:\d{1,6}[.,]\d{3,5}\s+)?(\d{1,5}(?:[.,]\d)?)\s*p[il1|][pf]s?/gi)];
-  if (found.length !== 1) return null;
+  if (found.length !== 1 || (pip <= 0.01 && /^\d{3,}$/.test(found[0][2]))) return null;
   const stop = number(found[0][1]);
   const entry = stop + (direction === 'buy' ? 1 : -1) * number(found[0][2]) * pip;
   return { stop, entry: Number(entry.toFixed(5)), date: findDate(text) };

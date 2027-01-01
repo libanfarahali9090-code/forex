@@ -83,3 +83,21 @@ test('does not take the running loss for the amount at risk', async () => {
   assert.deepEqual([trade.direction, trade.entry, trade.stop, trade.target], ['sell', 1.06713, 1.07, 1.06112]);
   assert.equal(runningExit(text, trade), 1.06792);
 });
+
+test('puts back decimal points lost from both labels', () => {
+  const trade = parseChartText('-$99.76 107168 232 pips\n+8201.24 106468 468 pps', 0.0001);
+  assert.deepEqual([trade?.direction, trade?.entry, trade?.stop, trade?.target], ['sell', 1.06936, 1.07168, 1.06468]);
+});
+
+test('does not work out an entry from a distance that lost its point', async () => {
+  const { parseStopLabel } = await import('../src/lib/chartText.ts');
+  assert.equal(parseStopLabel('-$99.76 1.07168 232 pips', 0.0001, 'sell'), null);
+});
+
+test('takes the exit from a finished trade', async () => {
+  const { finishedExit } = await import('../src/lib/chartText.ts');
+  const trade = { direction: 'sell' as const, entry: 1.06936, stop: 1.07168, target: 1.06468, date: '' };
+  assert.equal(finishedExit('Won +$201.24', trade), 1.06468);
+  assert.equal(finishedExit('Lost -$99.76', trade), 1.07168);
+  assert.equal(finishedExit('0.43 lots', trade), null);
+});

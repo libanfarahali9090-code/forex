@@ -1,4 +1,4 @@
-import { findDate, parseChartText, parseStopLabel, runningExit } from './chartText';
+import { findDate, finishedExit, parseChartText, parseStopLabel, runningExit, type ChartTrade } from './chartText';
 
 /**
  * Small coloured text on a chart reads far better enlarged and as dark text on white. One capture can hold a
@@ -252,27 +252,30 @@ export function stopReader() {
 export async function readChart(file: Blob, pip: number, direction: 'buy' | 'sell') {
   const worker = await warmReader();
 
+  /** Adds the date and, for a picture taken at the end of the trade, the exit price. */
+  async function complete(trade: ChartTrade, text: string) {
+    let whole: Promise<string> | undefined;
+    const readWhole = () => whole ??= prepare(file, 2400).then((picture) => worker.recognize(picture)).then((r) => r.data.text);
+    // A dark chart can hide its date box from the search, so the whole picture is read if need be.
+    const date = await readDateBox(worker, file) || findDate(await readWhole());
+    const exit = runningExit(text, trade) ?? finishedExit(text, trade) ?? finishedExit(await readWhole(), trade);
+    return { ...trade, date, exit };
+  }
+
   // Quickest and most exact: both labels read on their own.
   const labels = await readLabels(worker, file);
   const boxed = parseChartText(labels, pip);
-  if (boxed) {
-    // A dark chart can hide its date box from the search, so the whole picture is read if need be.
-    const date = await readDateBox(worker, file) || findDate((await worker.recognize(await prepare(file, 2400))).data.text);
-    return { ...boxed, date, exit: runningExit(labels, boxed) };
-  }
+  if (boxed) return complete(boxed, labels);
 
   // The same for labels that are only coloured writing.
   const lines = await readLines(worker, file);
   const written = parseChartText(lines, pip);
-  if (written) {
-    const date = await readDateBox(worker, file) || findDate((await worker.recognize(await prepare(file, 2400))).data.text);
-    return { ...written, date, exit: runningExit(lines, written) };
-  }
+  if (written) return complete(written, lines);
 
   for (const width of [2400, 5000]) {
     const { data } = await worker.recognize(await prepare(file, width));
     const trade = parseChartText(data.text, pip);
-    if (trade) return { ...trade, date: await readDateBox(worker, file) || trade.date, exit: runningExit(data.text, trade) };
+    if (trade) return { ...trade, date: await readDateBox(worker, file) || trade.date, exit: runningExit(data.text, trade) ?? finishedExit(data.text, trade) };
     // Only the stop label is in the picture: there is no take profit to fill. A "+$" means there is a
     // second label that the quick copy could not read, so the large one is tried first.
     if (width < 5000 && /\+\s*\$/.test(data.text)) continue;
