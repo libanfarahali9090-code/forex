@@ -79,7 +79,7 @@ async function readLabels(worker: Awaited<ReturnType<typeof start>>, file: Blob)
  * On a light chart the labels are only red and green writing, with the price and pips in grey beside it. The
  * coloured words are found, and the line starting at each is read on its own.
  */
-async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob) {
+async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob, contrast: number) {
   const image = await createImageBitmap(file);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
@@ -122,7 +122,7 @@ async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob) 
       const y = Math.max(0, word.y - Math.round(word.h / 2));
       // The price and pips follow the amount, within a few times its width.
       const line = { x, y, w: Math.min(word.w * 6, width - x), h: Math.min(word.h * 2, height - y) };
-      const crop = enlarge(image, line, 1, (r, g, b) => (Math.min(r, g, b) - 60) * 1.4);
+      const crop = enlarge(image, line, 1, (r, g, b) => 255 - (255 - Math.min(r, g, b)) * contrast);
       const text = (await worker.recognize(crop)).data.text.trim();
       texts.push(/running/i.test(text) ? text : text.replace(/^[^$\d]*\$/, `${sign}$`));
     }
@@ -268,9 +268,13 @@ export async function readChart(file: Blob, pip: number, direction: 'buy' | 'sel
   if (boxed) return complete(boxed, labels);
 
   // The same for labels that are only coloured writing.
-  const lines = await readLines(worker, file);
-  const written = parseChartText(lines, pip);
-  if (written) return complete(written, lines);
+  // The grey price and pips are faint, so they are darkened a lot, then less if a blurry picture needs it.
+  let lines = '';
+  for (const contrast of [3, 2]) {
+    lines = await readLines(worker, file, contrast);
+    const written = parseChartText(lines, pip);
+    if (written) return complete(written, lines);
+  }
 
   for (const width of [2400, 5000]) {
     const { data } = await worker.recognize(await prepare(file, width));
