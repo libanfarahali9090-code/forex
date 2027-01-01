@@ -48,14 +48,14 @@ export type HistoryTrade = {
   created_at: string;
 };
 
-export type Row = HistoryRow & { project_id: string };
+export type Row = HistoryRow & { project_id: string; direction: 'buy' | 'sell'; session: string | null; setup: string | null };
 
 /** All of the owner's historical results, fetched in pages (the API caps one request at 1000 rows). */
 export async function fetchRows(ownerId: string, projectId?: string): Promise<Row[]> {
   const rows: Row[] = [];
   for (let start = 0; ; start += 1000) {
     let query = supabase.from('backtest_trades')
-      .select('project_id, result, r_multiple, historical_date, created_at').eq('owner_id', ownerId);
+      .select('project_id, result, r_multiple, historical_date, created_at, direction, session, setup').eq('owner_id', ownerId);
     if (projectId) query = query.eq('project_id', projectId);
     const { data, error } = await query.order('id').range(start, start + 999);
     if (error) throw error;

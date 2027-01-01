@@ -1,18 +1,19 @@
-import { ArrowLeft, NotebookPen, Plus, Scale, Target, TrendingDown, TrendingUp } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import Donut from '../../components/Donut';
-import { Button, Card, Empty, ErrorNote, Modal, Spinner, StatTile, useToast } from '../../components/ui';
-import { cumulativeR } from '../../lib/stats';
+import { ArrowLeft, ChartLine, Check, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ResultsCard, TradeCards } from '../../components/tradeViews';
+import { Button, Card, Empty, ErrorNote, Modal, Spinner, useToast } from '../../components/ui';
+import { computeStats } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
-import { RecordList } from '../records';
 import { ChallengeCard } from './prop';
-import { analyse, deleteProject, fetchRows, type HistoryTrade, type Project, type Row } from './data';
-import { plainLink, primaryLink, StatusChip } from './shared';
+import { deleteProject, fetchRows, HISTORY_RESULTS, type HistoryTrade, type Project, type Row } from './data';
+import ProjectReport from './ProjectReport';
+import { primaryLink, StatusChip } from './shared';
 
-const RChart = lazy(() => import('../RChart'));
 const PAGE = 15;
+const icon = 'flex size-11 shrink-0 items-center justify-center rounded-md border border-line text-muted hover:text-text md:size-9';
+const FILTERS = { result: Object.entries(HISTORY_RESULTS) as [string, string][], direction: [['buy', 'Buy'], ['sell', 'Sell']] as [string, string][] };
 
 export default function ProjectPage() {
   const { id } = useParams();
@@ -20,8 +21,11 @@ export default function ProjectPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [data, setData] = useState<{ project: Project; rows: Row[] } | null>();
-  const [list, setList] = useState<{ page: number; trades: HistoryTrade[] }>();
+  const [list, setList] = useState<{ trades: HistoryTrade[]; total: number }>();
   const [page, setPage] = useState(0);
+  const [picked, setPicked] = useState<{ result: string[]; direction: string[] }>({ result: [], direction: [] });
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'report' ? 'report' : 'journal';
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,19 +45,23 @@ export default function ProjectPage() {
 
   useEffect(() => {
     let stale = false;
-    void supabase.from('backtest_trades').select('*').eq('project_id', id!).eq('owner_id', profile.id)
-      .order('historical_date', { ascending: false }).order('created_at', { ascending: false })
+    let query = supabase.from('backtest_trades').select('*', { count: 'exact' }).eq('project_id', id!).eq('owner_id', profile.id);
+    if (picked.result.length) query = query.in('result', picked.result);
+    if (picked.direction.length) query = query.in('direction', picked.direction);
+    void query.order('historical_date', { ascending: false }).order('created_at', { ascending: false })
       .range(page * PAGE, page * PAGE + PAGE - 1)
-      .then(({ data, error }) => {
+      .then(({ data, error, count }) => {
         if (stale || error) return;
-        setList({ page, trades: data as HistoryTrade[] });
+        setList({ trades: data as HistoryTrade[], total: count ?? data.length });
       });
     return () => { stale = true; };
-  }, [id, profile.id, page]);
+  }, [id, profile.id, page, picked]);
 
-  const rows = data?.rows;
-  const analysis = useMemo(() => analyse(rows ?? []), [rows]);
-  const points = useMemo(() => cumulativeR(rows ?? []), [rows]);
+  function toggle(key: 'result' | 'direction', value: string) {
+    const values = picked[key];
+    setPicked({ ...picked, [key]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
+    setPage(0);
+  }
 
   async function remove() {
     setBusy(true);
@@ -70,79 +78,83 @@ export default function ProjectPage() {
 
   if (data === undefined) return error ? <ErrorNote>{error}</ErrorNote> : <Spinner />;
   if (data === null) return <Empty>Project not found. <Link to="/backtest" className="text-accent">Back to the laboratory</Link></Empty>;
-  const { project } = data;
-  const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
-  const figures: [string, string][] = [
-    ['Profit factor', show(analysis.profitFactor)], ['Expectancy', show(analysis.averageR, 'R')], ['Max drawdown', `${analysis.maxDrawdown}R`],
-  ];
+  const { project, rows } = data;
+  const stats = computeStats(rows);
+  const filtered = picked.result.length + picked.direction.length > 0;
 
   return (
     <>
       <Link to="/backtest" className="mb-2 inline-flex items-center gap-1 py-2 text-sm text-accent tap"><ArrowLeft className="size-4" aria-hidden />Back to laboratory</Link>
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight break-words">{project.name}</h1>
-            <StatusChip status={project.status} />
-          </div>
-          <p className="text-sm text-muted">{project.instrument}, {project.strategy}. {formatDate(project.start_date)} to {formatDate(project.end_date)}.</p>
-          {project.description && <p className="mt-2 max-w-prose text-sm break-words whitespace-pre-wrap">{project.description}</p>}
+      <div className="mb-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight break-words">{project.name}</h1>
+          <StatusChip status={project.status} />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link to="trades/new" className={`${primaryLink} gap-2`}><Plus className="size-4" aria-hidden />Add historical record</Link>
-          <Link to="edit" className={plainLink}>Edit project</Link>
-          <Button variant="danger" onClick={() => setConfirming(true)}>Delete</Button>
-        </div>
+        <p className="text-sm text-muted">{project.instrument}, {project.strategy}. {formatDate(project.start_date)} to {formatDate(project.end_date)}.</p>
+        {project.description && <p className="mt-2 max-w-prose text-sm break-words whitespace-pre-wrap">{project.description}</p>}
+      </div>
+      <div className="mb-3 flex gap-2">
+        <Link to={`/chart?project=${project.id}`} className={`${primaryLink} flex-1 gap-1.5 sm:flex-none`}><ChartLine className="size-4" aria-hidden />Chart</Link>
+        <Link to="trades/new" className="inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded-md border border-accent px-2 text-sm font-medium whitespace-nowrap text-accent sm:flex-none sm:px-4 md:h-9"><Plus className="size-4" aria-hidden />Add record</Link>
+        <Link to="edit" className={`${icon} sm:ml-auto`} aria-label="Edit project" title="Edit project"><Pencil className="size-4" aria-hidden /></Link>
+        <button type="button" onClick={() => setConfirming(true)} className={`${icon} hover:!text-danger`} aria-label="Delete project" title="Delete project"><Trash2 className="size-4" aria-hidden /></button>
       </div>
       <ErrorNote>{error}</ErrorNote>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <StatTile label="Historical records" value={analysis.total} icon={NotebookPen} />
-          <StatTile label="Win rate" value={show(analysis.winRate, '%')} icon={Target} tone="info" />
-          <StatTile label="Average R" value={show(analysis.averageR, 'R')} icon={Scale} tone="warn" />
-          <StatTile label="Net R" value={`${analysis.netR}R`} icon={analysis.netR < 0 ? TrendingDown : TrendingUp} tone={analysis.netR < 0 ? 'danger' : 'success'} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1 sm:w-80" role="group" aria-label="Project view">
+          {([['journal', 'Journal'], ['report', 'Report']] as const).map(([value, label]) => (
+            <button key={value} type="button" aria-pressed={tab === value}
+              onClick={() => setParams(value === 'report' ? { tab: value } : {}, { replace: true })}
+              className={`h-10 rounded-lg text-sm font-medium md:h-8 ${tab === value ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
+              {label}
+            </button>
+          ))}
         </div>
-        <ChallengeCard owner={profile.id} projectId={project.id} firmId={project.prop_firm_id ?? null} rows={data.rows}
-          onChange={(prop_firm_id) => setData({ ...data, project: { ...project, prop_firm_id } })} />
-        <div className="grid gap-4 xl:grid-cols-3">
-          <Card title="Outcomes">
-            <Donut caption="records" slices={[
-              { label: 'Wins', value: analysis.wins, color: 'var(--success)' },
-              { label: 'Losses', value: analysis.losses, color: 'var(--danger)' },
-              { label: 'Break-even', value: analysis.breakeven, color: 'var(--warn)' },
-            ]} />
-            <dl className="mt-4 divide-y divide-line border-t border-line text-sm">
-              {figures.map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-3 py-2"><dt className="text-muted">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>
-              ))}
-            </dl>
-          </Card>
-          <Card title="Cumulative R" className="xl:col-span-2">
-            {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
-              : <Empty>Add records to see the curve.</Empty>}
-          </Card>
-        </div>
-        <section aria-label="Historical records">
-          <h2 className="mb-2 text-sm font-semibold">Historical records</h2>
-          {!list ? <Spinner /> : analysis.total === 0 ? <Card><Empty>No historical records yet.</Empty></Card> : (
-            <RecordList rows={list.trades.map((t) => ({
-              id: t.id, to: `trades/${t.id}`, date: t.historical_date, instrument: t.instrument, direction: t.direction,
-              timeframe: t.timeframe, details: [t.session, t.setup], result: t.result, r: t.r_multiple,
-            }))} />
-          )}
-          {analysis.total > PAGE && (
-            <div className="mt-4 flex items-center justify-between gap-3 text-sm">
-              <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
-              <span className="text-muted">Page {page + 1} of {Math.ceil(analysis.total / PAGE)}</span>
-              <Button variant="secondary" disabled={(page + 1) * PAGE >= analysis.total} onClick={() => setPage(page + 1)}>Next</Button>
-            </div>
-          )}
-        </section>
+
+        <ResultsCard stats={stats} rows={rows} noun="record" />
+
+        {tab === 'report' ? (
+          <>
+            <ChallengeCard owner={profile.id} projectId={project.id} firmId={project.prop_firm_id ?? null} rows={rows}
+              onChange={(prop_firm_id) => setData({ ...data, project: { ...project, prop_firm_id } })} />
+            {rows.length ? <ProjectReport rows={rows} /> : <Card><Empty>Add records to build the report.</Empty></Card>}
+          </>
+        ) : (
+          <section aria-label="Historical records" className="grid gap-3">
+            {stats.total > 0 && (
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filter records">
+                {(Object.keys(FILTERS) as (keyof typeof FILTERS)[]).flatMap((key) => FILTERS[key].map(([value, label]) => {
+                  const on = picked[key].includes(value);
+                  return (
+                    <button key={value} type="button" aria-pressed={on} onClick={() => toggle(key, value)}
+                      className={`flex h-10 items-center gap-1 rounded-lg border px-3 text-sm font-medium md:h-9 ${on ? 'border-accent bg-accent/12 text-accent' : 'border-line bg-card text-muted hover:text-text'}`}>
+                      {on && <Check className="size-3.5" aria-hidden />}{label}
+                    </button>
+                  );
+                }))}
+                {filtered && <button type="button" onClick={() => { setPicked({ result: [], direction: [] }); setPage(0); }} className="h-10 px-2 text-sm font-medium text-accent md:h-9">Clear</button>}
+              </div>
+            )}
+            {!list ? <Spinner /> : list.trades.length === 0 ? <Card><Empty>{filtered ? 'No records match these filters.' : 'No historical records yet.'}</Empty></Card> : (
+              <TradeCards rows={list.trades.map((t) => ({
+                id: t.id, to: `trades/${t.id}`, date: t.historical_date, instrument: t.instrument, direction: t.direction,
+                timeframe: t.timeframe, details: [t.session, t.setup], result: t.result, r: t.r_multiple,
+              }))} />
+            )}
+            {list && list.total > PAGE && (
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</Button>
+                <span className="text-muted">Page {page + 1} of {Math.ceil(list.total / PAGE)}</span>
+                <Button variant="secondary" disabled={(page + 1) * PAGE >= list.total} onClick={() => setPage(page + 1)}>Next</Button>
+              </div>
+            )}
+          </section>
+        )}
       </div>
       {confirming && (
         <Modal title="Delete project?" onClose={() => setConfirming(false)}>
           <p className="mb-4 text-sm text-muted">
-            This permanently removes the project, its {analysis.total} historical records and their screenshots.
+            This permanently removes the project, its {rows.length} historical records and their screenshots.
             To keep them, set the status to Archived instead.
           </p>
           <div className="flex justify-end gap-2">

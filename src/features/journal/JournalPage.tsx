@@ -1,20 +1,18 @@
-import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, Empty, ErrorNote, Input, Spinner } from '../../components/ui';
-import { computeStats, maxDrawdown, periodRange, shiftMonth, todayIn, type HistoryRow } from '../../lib/stats';
+import { computeStats,periodRange, shiftMonth, todayIn, type HistoryRow } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
-import { ResultChip, Sparkline, tone } from '../records';
+import { ResultsCard, TradeCards } from '../../components/tradeViews';
 import { INSTRUMENTS, RESULTS, rText, signedUrls, type Attachment, type Trade } from './data';
 
 const PAGE = 15;
 const GALLERY_PAGE = 12;
 type Shot = Attachment & { url?: string; trades: Pick<Trade, 'trade_date' | 'instrument'> };
 const primary = 'inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9';
-const stripe = { win: 'border-l-success', loss: 'border-l-danger', breakeven: 'border-l-muted', open: 'border-l-info' };
 const monthName = (value: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}-01`));
-const signed = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${n}R`);
 
 export const ResultText = ({ trade }: { trade: Pick<Trade, 'result' | 'r_multiple'> }) => (
   <span className={trade.result === 'win' ? 'text-success' : trade.result === 'loss' ? 'text-danger' : 'text-muted'}>
@@ -201,28 +199,7 @@ export default function JournalPage() {
       <ErrorNote>{error}</ErrorNote>
       {loading ? <Spinner /> : !data || !stats ? null : (
         <>
-          {view === 'list' && data.total > 0 && (
-            <section aria-label="Results" className="overflow-hidden rounded-xl border border-line bg-card shadow-card">
-              <div className="flex items-end justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <p className={heading}>Net result</p>
-                  <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone(stats.netR)}`}>{signed(stats.netR)}</p>
-                  <p className="text-xs text-muted">{stats.total} {stats.total === 1 ? 'trade' : 'trades'} · {stats.wins} won, {stats.losses} lost, {stats.breakeven} even</p>
-                </div>
-                <div className="shrink-0"><Sparkline rows={data.all} /></div>
-              </div>
-              <dl className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
-                {[['Win rate', stats.winRate === null ? '—' : `${stats.winRate}%`], ['Average', signed(stats.averageR)],
-                  ['Profit factor', stats.profitFactor === null ? '—' : String(stats.profitFactor)]].map(([label, value]) => (
-                  <div key={label} className="min-w-0 px-1 py-2.5">
-                    <dt className="text-xs text-muted">{label}</dt>
-                    <dd className="truncate font-semibold tabular-nums">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="border-t border-line px-4 py-2 text-xs text-muted">Largest drawdown: {maxDrawdown(data.all)}R</p>
-            </section>
-          )}
+          {view === 'list' && data.total > 0 && <ResultsCard stats={stats} rows={data.all} />}
           {data.total === 0 ? (
             <Card>
               <Empty>
@@ -246,35 +223,10 @@ export default function JournalPage() {
               ))}
             </ul>
           ) : (
-            <ul className="grid gap-2">
-              {data.trades.map((t, i) => {
-                const Arrow = t.direction === 'buy' ? ArrowUpRight : ArrowDownRight;
-                const title = t.trade_date.slice(0, 7);
-                const detail = [t.strategy, t.setup].filter(Boolean).join(', ');
-                return (
-                  <li key={t.id} className="grid gap-2">
-                    {data.trades[i - 1]?.trade_date.slice(0, 7) !== title && <h2 className={`${heading} pt-1`}>{monthName(title)}</h2>}
-                    <Link to={`/journal/${t.id}`} className={`flex items-center gap-3 rounded-xl border border-l-4 border-line bg-card p-3 shadow-card hover:bg-bg-2 ${stripe[t.result]}`}>
-                      <span className="grid min-w-0 flex-1 gap-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold">{t.instrument}</span>
-                          <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium capitalize ${t.direction === 'buy' ? 'bg-success/12 text-success' : 'bg-danger/12 text-danger'}`}>
-                            <Arrow className="size-3" aria-hidden />{t.direction}
-                          </span>
-                          <span className="text-xs text-muted">{t.timeframe}</span>
-                        </span>
-                        <span className="truncate text-xs text-muted">{formatDate(t.trade_date)}{detail && ` · ${detail}`}</span>
-                      </span>
-                      <span className="grid shrink-0 justify-items-end gap-1">
-                        <span className={`font-semibold tabular-nums ${t.r_multiple === null ? 'text-muted' : tone(Number(t.r_multiple))}`}>{t.r_multiple === null ? '—' : rText(t.r_multiple)}</span>
-                        <ResultChip result={t.result} />
-                      </span>
-                      <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <TradeCards rows={data.trades.map((t) => ({
+              id: t.id, to: `/journal/${t.id}`, date: t.trade_date, instrument: t.instrument, direction: t.direction,
+              timeframe: t.timeframe, details: [t.strategy, t.setup], result: t.result, r: t.r_multiple,
+            }))} />
           )}
           {data.total > size && (
             <div className="flex items-center justify-between gap-3 text-sm">
