@@ -1,16 +1,20 @@
-import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, Empty, ErrorNote, Input, Select, Spinner } from '../../components/ui';
+import { Button, Card, Empty, ErrorNote, Input, Spinner } from '../../components/ui';
 import { computeStats, maxDrawdown, periodRange, shiftMonth, todayIn, type HistoryRow } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
-import { RecordList, Summary, Tabs } from '../records';
+import { ResultChip, Sparkline, tone } from '../records';
 import { INSTRUMENTS, RESULTS, rText, signedUrls, type Attachment, type Trade } from './data';
 
 const PAGE = 15;
 const GALLERY_PAGE = 12;
 type Shot = Attachment & { url?: string; trades: Pick<Trade, 'trade_date' | 'instrument'> };
+const primary = 'inline-flex h-11 shrink-0 items-center gap-2 rounded-lg bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9';
+const stripe = { win: 'border-l-success', loss: 'border-l-danger', breakeven: 'border-l-muted', open: 'border-l-info' };
+const monthName = (value: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${value}-01`));
+const signed = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${n}R`);
 
 export const ResultText = ({ trade }: { trade: Pick<Trade, 'result' | 'r_multiple'> }) => (
   <span className={trade.result === 'win' ? 'text-success' : trade.result === 'loss' ? 'text-danger' : 'text-muted'}>
@@ -57,8 +61,8 @@ export default function JournalPage() {
           ? query.not(`${prefix}archived_at`, 'is', null)
           : query.is(`${prefix}archived_at`, null);
         for (const k of ['instrument', 'result', 'direction']) {
-          const v = q.get(k);
-          if (v) query = query.eq(prefix + k, v);
+          const v = q.get(k)?.split(',').filter(Boolean);
+          if (v?.length) query = query.in(prefix + k, v);
         }
         const from = q.get('from');
         const to = q.get('to');
@@ -103,94 +107,135 @@ export default function JournalPage() {
   const goMonth = (value: string) => set(periodRange('month', `${value}-01`));
   const filtered = ['q', 'instrument', 'result', 'direction', 'from', 'to', 'archived'].some((k) => get(k));
   const size = view === 'gallery' ? GALLERY_PAGE : PAGE;
-  const extra = ['instrument', 'result', 'direction', 'from', 'to', 'archived'].filter((k) => get(k)).length;
+  const list = (k: string) => get(k).split(',').filter(Boolean);
+  const toggle = (k: string, value: string) => set({ [k]: (list(k).includes(value) ? list(k).filter((v) => v !== value) : [...list(k), value]).join(',') });
+  const choices: [string, string, [string, string][]][] = [
+    ['result', 'Result', Object.entries(RESULTS)],
+    ['direction', 'Direction', [['buy', 'Buy'], ['sell', 'Sell']]],
+    ['instrument', 'Pair', INSTRUMENTS.map((i) => [i, i])],
+  ];
+  const picked = [
+    ...choices.flatMap(([k, , options]) => options.filter(([v]) => list(k).includes(v)).map(([, label]) => label)),
+    ...(get('from') || get('to') ? ['Dates'] : []),
+    ...(get('archived') ? ['Archived'] : []),
+  ];
+  const clear = () => setParams(view === 'gallery' ? { view } : {}, { replace: true });
   const loading = !data || (data.key !== key && !error);
-  const step = 'flex size-11 items-center justify-center text-muted hover:text-text md:size-9';
+  const stats = data && computeStats(data.all);
+  const step = 'flex size-11 shrink-0 items-center justify-center text-muted hover:text-text md:size-9';
+  const chip = (on: boolean) => `flex h-10 items-center justify-center gap-1 rounded-lg border px-3 text-sm font-medium md:h-9 ${on ? 'border-accent bg-accent/12 text-accent' : 'border-line text-muted hover:text-text'}`;
+  const heading = 'text-xs font-semibold tracking-wider text-muted uppercase';
+  const dates = get('from') || get('to');
+  const whole = periodRange('month', `${month}-01`);
+  const period = !dates ? 'All dates' : get('from') !== whole.from || get('to') !== whole.to ? 'Custom dates' : monthName(month);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Trading Journal</h1>
-          <p className="text-sm text-muted">Your demo and manual trades, and what you learned from them.</p>
-        </div>
-        <Link to="/journal/new" className="inline-flex h-11 items-center gap-2 rounded-md bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9">
-          <Plus className="size-4" aria-hidden />Add record
-        </Link>
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 text-2xl font-semibold tracking-tight">Trading Journal</h1>
+        <Link to="/journal/new" className={primary}><Plus className="size-4" aria-hidden />Add trade</Link>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Tabs label="Journal view" value={view} options={[['list', 'Records'], ['gallery', 'Screenshots']]}
-          onChange={(v) => set({ view: v === 'gallery' ? v : '' })} />
-        <div className="flex items-center rounded-lg border border-line bg-bg-2">
-          <button type="button" className={step} aria-label="Previous month" onClick={() => goMonth(shiftMonth(month, -1))}><ChevronLeft className="size-4" /></button>
-          <button type="button" className="h-11 min-w-32 text-sm font-medium md:h-9" title="Show one month" onClick={() => goMonth(month)}>
-            {!get('from') && !get('to') ? 'All dates'
-              : get('from') !== periodRange('month', `${month}-01`).from || get('to') !== periodRange('month', `${month}-01`).to ? 'Custom dates'
-              : new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${month}-01`))}
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-card p-1 sm:w-80" role="group" aria-label="Journal view">
+        {([['list', 'Trades'], ['gallery', 'Screenshots']] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={view === value} onClick={() => set({ view: value === 'gallery' ? value : '' })}
+            className={`h-10 rounded-lg text-sm font-medium md:h-8 ${view === value ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
+            {label}
           </button>
+        ))}
+      </div>
+
+      <div className="overflow-hidden rounded-xl border border-line bg-card shadow-card">
+        <div className="flex items-center border-b border-line">
+          <button type="button" className={step} aria-label="Previous month" onClick={() => goMonth(shiftMonth(month, -1))}><ChevronLeft className="size-4" /></button>
+          <button type="button" className="h-11 min-w-0 flex-1 text-sm font-semibold md:h-9" title="Show one month" onClick={() => goMonth(month)}>{period}</button>
           <button type="button" className={step} aria-label="Next month" onClick={() => goMonth(shiftMonth(month, 1))}><ChevronRight className="size-4" /></button>
         </div>
-      </div>
-
-      <div className="grid gap-3">
-        <div className="flex gap-2">
+        <div className="flex gap-2 p-2">
           <label className="relative min-w-0 flex-1">
             <span className="sr-only">Search strategy, setup or notes</span>
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-            <input type="search" placeholder="Search strategy, setup or notes" value={get('q')} onChange={(e) => set({ q: e.target.value })}
-              className="h-11 w-full rounded-md border border-line bg-bg-2 pr-3 pl-9 text-base placeholder:text-muted md:h-9 md:text-sm" />
+            <input type="search" placeholder="Search notes" value={get('q')} onChange={(e) => set({ q: e.target.value })}
+              className="h-11 w-full rounded-lg border border-line bg-bg-2 pr-3 pl-9 text-base placeholder:text-muted md:h-9 md:text-sm" />
           </label>
-          <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
-            <SlidersHorizontal className="size-4" aria-hidden />Filters{extra > 0 && ` (${extra})`}
-          </Button>
+          <button type="button" aria-expanded={open} aria-controls="journal-filters" onClick={() => setOpen(!open)} className={`${chip(picked.length > 0)} h-11 shrink-0`}>
+            <SlidersHorizontal className="size-4" aria-hidden />Filters{picked.length > 0 && ` (${picked.length})`}
+            <ChevronDown className={`size-4 ${open ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
         </div>
+        {!open && picked.length > 0 && <p className="truncate px-3 pb-2 text-xs text-muted">{picked.join(', ')}</p>}
         {open && (
-          <Card>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-              <Select label="Instrument" value={get('instrument')} onChange={(e) => set({ instrument: e.target.value })}>
-                <option value="">All</option>
-                {INSTRUMENTS.map((i) => <option key={i}>{i}</option>)}
-              </Select>
-              <Select label="Result" value={get('result')} onChange={(e) => set({ result: e.target.value })}>
-                <option value="">All</option>
-                {Object.entries(RESULTS).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-              </Select>
-              <Select label="Direction" value={get('direction')} onChange={(e) => set({ direction: e.target.value })}>
-                <option value="">All</option>
-                <option value="buy">Buy</option>
-                <option value="sell">Sell</option>
-              </Select>
+          <div id="journal-filters" className="grid gap-4 border-t border-line p-3">
+            {choices.map(([k, title, options]) => (
+              <div key={k} className="grid gap-2" role="group" aria-label={title}>
+                <p aria-hidden className={heading}>{title}</p>
+                <div className="flex flex-wrap gap-2">
+                  {options.map(([value, label]) => {
+                    const on = list(k).includes(value);
+                    return (
+                      <button key={value} type="button" aria-pressed={on} onClick={() => toggle(k, value)} className={chip(on)}>
+                        {on && <Check className="size-3.5" aria-hidden />}{label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <div className="grid grid-cols-2 gap-3 sm:max-w-md">
               <Input label="From" type="date" value={get('from')} onChange={(e) => set({ from: e.target.value })} />
               <Input label="To" type="date" value={get('to')} onChange={(e) => set({ to: e.target.value })} />
-              <Select label="Records" value={get('archived')} onChange={(e) => set({ archived: e.target.value })}>
-                <option value="">Current</option>
-                <option value="1">Archived</option>
-              </Select>
             </div>
-          </Card>
-        )}
-        {filtered && (
-          <button type="button" className="justify-self-start py-1 text-sm text-accent"
-            onClick={() => setParams(view === 'gallery' ? { view } : {}, { replace: true })}>Clear filters</button>
+            <button type="button" aria-pressed={!!get('archived')} onClick={() => set({ archived: get('archived') ? '' : '1' })} className={`${chip(!!get('archived'))} justify-self-start`}>
+              {get('archived') && <Check className="size-3.5" aria-hidden />}Archived trades
+            </button>
+            <div className="flex gap-2">
+              <button type="button" disabled={!filtered} onClick={clear} className="h-11 flex-1 rounded-lg border border-line text-sm font-medium disabled:opacity-50 sm:flex-none sm:px-6 md:h-9">Clear all</button>
+              <button type="button" onClick={() => setOpen(false)} className="h-11 flex-1 rounded-lg bg-accent-btn text-sm font-medium text-on-accent sm:flex-none sm:px-6 md:h-9">
+                {data && !loading ? `Show ${data.total} ${view === 'gallery' ? 'screenshot' : 'trade'}${data.total === 1 ? '' : 's'}` : 'Done'}
+              </button>
+            </div>
+          </div>
         )}
       </div>
 
       <ErrorNote>{error}</ErrorNote>
-      {loading ? <Spinner /> : !data ? null : (
+      {loading ? <Spinner /> : !data || !stats ? null : (
         <>
-          {view === 'list' && data.total > 0 && <Summary figures={{ ...computeStats(data.all), maxDrawdown: maxDrawdown(data.all) }} />}
+          {view === 'list' && data.total > 0 && (
+            <section aria-label="Results" className="overflow-hidden rounded-xl border border-line bg-card shadow-card">
+              <div className="flex items-end justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className={heading}>Net result</p>
+                  <p className={`text-3xl font-semibold tracking-tight tabular-nums ${tone(stats.netR)}`}>{signed(stats.netR)}</p>
+                  <p className="text-xs text-muted">{stats.total} {stats.total === 1 ? 'trade' : 'trades'} · {stats.wins} won, {stats.losses} lost, {stats.breakeven} even</p>
+                </div>
+                <div className="shrink-0"><Sparkline rows={data.all} /></div>
+              </div>
+              <dl className="grid grid-cols-3 divide-x divide-line border-t border-line text-center">
+                {[['Win rate', stats.winRate === null ? '—' : `${stats.winRate}%`], ['Average', signed(stats.averageR)],
+                  ['Profit factor', stats.profitFactor === null ? '—' : String(stats.profitFactor)]].map(([label, value]) => (
+                  <div key={label} className="min-w-0 px-1 py-2.5">
+                    <dt className="text-xs text-muted">{label}</dt>
+                    <dd className="truncate font-semibold tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="border-t border-line px-4 py-2 text-xs text-muted">Largest drawdown: {maxDrawdown(data.all)}R</p>
+            </section>
+          )}
           {data.total === 0 ? (
             <Card>
               <Empty>
-                {view === 'gallery' ? 'No screenshots to show.' : filtered ? 'No records match these filters.' : 'No records yet. Add your first demo trade.'}
+                {view === 'gallery' ? 'No screenshots to show.' : filtered ? 'No trades match these filters.' : 'No trades yet.'}
               </Empty>
+              {filtered ? <button type="button" onClick={clear} className="mx-auto block py-2 text-sm font-medium text-accent">Clear filters</button>
+                : view === 'list' && <Link to="/journal/new" className={`${primary} mx-auto flex w-fit`}>Add your first trade</Link>}
             </Card>
           ) : view === 'gallery' ? (
             <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               {data.shots.map((s) => (
                 <li key={s.id}>
-                  <Link to={`/journal/${s.trade_id}`} className="block overflow-hidden rounded-lg border border-line bg-card hover:border-accent">
+                  <Link to={`/journal/${s.trade_id}`} className="block overflow-hidden rounded-xl border border-line bg-card shadow-card hover:border-accent">
                     <img src={s.url} alt={`${s.kind} screenshot, ${s.trades.instrument}`} loading="lazy" className="aspect-video w-full bg-bg-2 object-cover" />
                     <span className="block px-3 py-2">
                       <span className="block text-sm font-medium">{s.trades.instrument}</span>
@@ -201,10 +246,35 @@ export default function JournalPage() {
               ))}
             </ul>
           ) : (
-            <RecordList rows={data.trades.map((t) => ({
-              id: t.id, to: `/journal/${t.id}`, date: t.trade_date, instrument: t.instrument, direction: t.direction,
-              timeframe: t.timeframe, details: [t.strategy, t.setup], result: t.result, r: t.r_multiple,
-            }))} />
+            <ul className="grid gap-2">
+              {data.trades.map((t, i) => {
+                const Arrow = t.direction === 'buy' ? ArrowUpRight : ArrowDownRight;
+                const title = t.trade_date.slice(0, 7);
+                const detail = [t.strategy, t.setup].filter(Boolean).join(', ');
+                return (
+                  <li key={t.id} className="grid gap-2">
+                    {data.trades[i - 1]?.trade_date.slice(0, 7) !== title && <h2 className={`${heading} pt-1`}>{monthName(title)}</h2>}
+                    <Link to={`/journal/${t.id}`} className={`flex items-center gap-3 rounded-xl border border-l-4 border-line bg-card p-3 shadow-card hover:bg-bg-2 ${stripe[t.result]}`}>
+                      <span className="grid min-w-0 flex-1 gap-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold">{t.instrument}</span>
+                          <span className={`inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-medium capitalize ${t.direction === 'buy' ? 'bg-success/12 text-success' : 'bg-danger/12 text-danger'}`}>
+                            <Arrow className="size-3" aria-hidden />{t.direction}
+                          </span>
+                          <span className="text-xs text-muted">{t.timeframe}</span>
+                        </span>
+                        <span className="truncate text-xs text-muted">{formatDate(t.trade_date)}{detail && ` · ${detail}`}</span>
+                      </span>
+                      <span className="grid shrink-0 justify-items-end gap-1">
+                        <span className={`font-semibold tabular-nums ${t.r_multiple === null ? 'text-muted' : tone(Number(t.r_multiple))}`}>{t.r_multiple === null ? '—' : rText(t.r_multiple)}</span>
+                        <ResultChip result={t.result} />
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
           )}
           {data.total > size && (
             <div className="flex items-center justify-between gap-3 text-sm">
