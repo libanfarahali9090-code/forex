@@ -4,7 +4,7 @@ import StrategyPicker from '../../components/StrategyPicker';
 import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui';
 import { readChart, stopReader, warmReader } from '../../lib/readChart';
 import { checkTrade, pipSize, rMultiple, todayIn, type Outcome } from '../../lib/stats';
-import { alignment, describe, SCENARIOS, summarise, type Picks } from '../../lib/strategy';
+import { alignment, describe, SCENARIOS } from '../../lib/strategy';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import {
@@ -53,14 +53,13 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
   const suggested = v.entry && v.stop && v.exit ? rMultiple(Number(v.entry), Number(v.stop), Number(v.exit)) : null;
 
   // The strategy pops up by itself for a new trade.
-  const [picks, setPicks] = useState<Picks>({});
   const scenario = SCENARIOS.includes(v.setup) ? v.setup : '';
   const popup = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (!trade && !popup.current?.open) popup.current?.showModal();
   }, [trade]);
   const moves = alignment(scenario, v.direction as 'buy' | 'sell');
-  const strategyNotes = [moves && describe(moves), summarise(picks)].filter(Boolean).join('\n');
+  const strategyNotes = moves ? describe(moves) : '';
 
   // The result follows the prices, and can still be changed by hand.
   const firstR = useRef(suggested);
@@ -181,7 +180,7 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
               </button>
             ))}
           </div>
-          <StrategyPicker direction={v.direction as 'buy' | 'sell'} scenario={scenario} picks={picks} onPicks={setPicks}
+          <StrategyPicker direction={v.direction as 'buy' | 'sell'} scenario={scenario}
             onScenario={(setup) => setV((old) => ({ ...old, setup }))} />
           <div className="sticky -bottom-4 grid grid-cols-2 gap-2 bg-card pt-2 pb-4">
             <Button variant="secondary" onClick={() => popup.current?.close()}>Skip</Button>
