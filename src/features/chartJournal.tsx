@@ -43,7 +43,7 @@ function FileButton({ label, className, onPick }: { label: string; className: st
   );
 }
 
-/** A picture that is only read for prices and date. It is never kept or uploaded. */
+/** Takes a picture of the chart to read prices and date from. */
 function Reader({ label, onRead }: { label: string; onRead: (file: File) => void }) {
   const toast = useToast();
   const paste = usePaste(onRead);
@@ -165,10 +165,13 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
     setImages((old) => ({ ...old, [kind]: file }));
   }
 
-  function read(file: File, then: (file: File) => Promise<void>) {
+  // A picture taken for the prices is also the trade's picture: the entry one before, the exit one after.
+  function read(kind: Kind, file: File) {
     const problem = checkImage(file);
     setError(problem);
-    if (!problem) void then(file);
+    if (problem) return;
+    setImages((old) => ({ ...old, [kind]: file }));
+    void (kind === 'before' ? fill(file) : fillExit(file));
   }
 
   async function fill(file: File) {
@@ -309,10 +312,10 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
 
       <p className={step}>1. Entry</p>
       <p className="text-xs text-muted">
-        Read the prices and date from the chart. This picture is <b>not saved</b>.
+        Read the prices and date from the chart. The picture also becomes your <b>before picture</b>.
         {canCapture() && ' On Windows: press Win+Shift+S, drag over the chart and its replay bar, then tap Paste screenshot.'}
       </p>
-      <Reader label="entry" onRead={(f) => read(f, fill)} />
+      <Reader label="entry" onRead={(f) => read('before', f)} />
       {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}
       <div className="grid grid-cols-2 gap-2">
         <Input label="Entry price" {...price} {...bind('entry')} />
@@ -328,8 +331,8 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
         <Button variant="secondary" disabled={!v.target} onClick={() => close(v.target)}>Hit take profit</Button>
         <Button variant="secondary" disabled={!v.stop} onClick={() => close(v.stop)}>Hit stop loss</Button>
       </div>
-      <p className="text-xs text-muted">Or read the exit price from the chart. This picture is not saved.</p>
-      <Reader label="exit" onRead={(f) => read(f, fillExit)} />
+      <p className="text-xs text-muted">Or capture the chart at take profit or stop loss. The picture becomes your after picture.</p>
+      <Reader label="exit" onRead={(f) => read('after', f)} />
       {exitReading && <p role="status" className="text-xs font-medium text-accent">{exitReading}</p>}
       <Input label="Exit price" {...price} {...bind('exit')} />
 
@@ -340,7 +343,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
       )}
 
       <p className={step}>4. Journal pictures</p>
-      <p className="text-xs text-muted">Add your best pictures here. These are saved with the trade.</p>
+      <p className="text-xs text-muted">Filled from your captures. Remove or replace them here. They are saved when you press Save trade.</p>
       <Picture label="Before picture" file={images.before} onPick={(f) => pick('before', f)} />
       <Picture label="After picture" file={images.after} onPick={(f) => pick('after', f)} />
 
