@@ -1,7 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import StrategyPicker from '../../components/StrategyPicker';
 import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui';
-import { checkTrade, rMultiple, todayIn, type Outcome } from '../../lib/stats';
+import { readChart, stopReader, warmReader } from '../../lib/readChart';
+import { checkTrade, pipSize, rMultiple, todayIn, type Outcome } from '../../lib/stats';
+import { alignment, describe, SCENARIOS, summarise, type Picks } from '../../lib/strategy';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import {
@@ -49,6 +52,69 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
   const priceProps = { type: 'number', step: '0.00001', min: '0.00001', max: '9999999', inputMode: 'decimal' as const };
   const suggested = v.entry && v.stop && v.exit ? rMultiple(Number(v.entry), Number(v.stop), Number(v.exit)) : null;
 
+  // The strategy pops up by itself for a new trade.
+  const [picks, setPicks] = useState<Picks>({});
+  const scenario = SCENARIOS.includes(v.setup) ? v.setup : '';
+  const popup = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (!trade && !popup.current?.open) popup.current?.showModal();
+  }, [trade]);
+  const moves = alignment(scenario, v.direction as 'buy' | 'sell');
+  const strategyNotes = [moves && describe(moves), summarise(picks)].filter(Boolean).join('\n');
+
+  // The result follows the prices, and can still be changed by hand.
+  const firstR = useRef(suggested);
+  useEffect(() => {
+    if (suggested === null || suggested === firstR.current) return;
+    firstR.current = suggested;
+    setV((old) => ({ ...old, result: suggested > 0 ? 'win' : suggested < 0 ? 'loss' : 'breakeven' }));
+  }, [suggested]);
+
+  // As on the chart page, prices are read from the position box in a screenshot.
+  const [reading, setReading] = useState('');
+  const live = useRef(v);
+  live.current = v;
+  const latest = useRef<Partial<Record<Kind, File>>>({});
+  useEffect(() => () => { stopReader(); }, []);
+  useEffect(() => {
+    if (!trade) void warmReader().catch(() => {});
+  }, [trade]);
+  useEffect(() => {
+    for (const kind of KINDS) {
+      const file = files[kind];
+      if (file === latest.current[kind]) continue;
+      latest.current[kind] = file;
+      if (!file || checkImage(file)) continue;
+      void fill(kind, file);
+    }
+  }, [files]);
+
+  async function fill(kind: Kind, file: File) {
+    setReading('Reading prices from the image…');
+    try {
+      const now = live.current;
+      const pip = pipSize(now.instrument);
+      const read = await readChart(file, pip, now.direction as 'buy' | 'sell');
+      // A newer image was chosen while this one was being read.
+      if (latest.current[kind] !== file) return;
+      if (!read) return setReading('Could not read the prices. Show the red stop loss label in the picture, or type them.');
+      if (kind === 'before') {
+        // Never over something already typed.
+        setV((old) => (old.entry || old.stop ? old : {
+          ...old, direction: read.direction, entry: read.entry.toFixed(5), stop: read.stop.toFixed(5),
+          target: old.target || (read.target?.toFixed(5) ?? ''), trade_date: read.date || old.trade_date,
+        }));
+        return setReading('Prices filled from the before image. Please check them.');
+      }
+      const exit = read.exit?.toFixed(5);
+      if (!exit) return setReading('No exit price found in the after image. Type it instead.');
+      setV((old) => (old.exit || (old.entry && Math.abs(Number(old.entry) - read.entry) > pip) ? old : { ...old, exit }));
+      setReading('Exit price read from the after image. Please check it.');
+    } catch {
+      if (latest.current[kind] === file) setReading('Could not read the image. Type the prices instead.');
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     const r = num(v.r) ?? (v.result === 'open' ? null : suggested);
@@ -68,13 +134,15 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       stop_loss: num(v.stop),
       take_profit: num(v.target),
       exit_price: num(v.exit),
-      strategy: v.strategy.trim() || null,
+      strategy: v.strategy.trim() || (scenario || strategyNotes ? 'Law & Order' : null),
       setup: v.setup.trim() || null,
       result: v.result,
       r_multiple: r,
       rule_adherence: v.rules === '' ? null : v.rules === 'yes',
       mistake_categories: mistakes,
-      notes: v.notes.trim() || null,
+      // Lines already saved in the notes are not added twice.
+      notes: [...strategyNotes.split('\n').filter((line) => line && !v.notes.includes(line)), v.notes.trim()]
+        .filter(Boolean).join('\n').slice(0, 5000) || null,
     };
     const saved = savedId
       ? await supabase.from('trades').update(row).eq('id', savedId).select('id').single()
@@ -101,6 +169,42 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
 
   return (
     <form onSubmit={submit} className="grid gap-4">
+      <dialog ref={popup} aria-label="Your strategy"
+        className="m-auto max-h-[85dvh] w-[min(28rem,calc(100%-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-4 text-text shadow-xl backdrop:bg-black/50">
+        <div className="grid gap-3">
+          <h2 className="text-base font-semibold">Your strategy</h2>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Direction">
+            {(['buy', 'sell'] as const).map((d) => (
+              <button key={d} type="button" aria-pressed={v.direction === d} onClick={() => setV((old) => ({ ...old, direction: d }))}
+                className={`h-11 rounded-lg border text-sm font-bold uppercase ${v.direction !== d ? 'border-line text-muted' : d === 'buy' ? 'border-success bg-success/15 text-success' : 'border-danger bg-danger/15 text-danger'}`}>
+                {d}
+              </button>
+            ))}
+          </div>
+          <StrategyPicker direction={v.direction as 'buy' | 'sell'} scenario={scenario} picks={picks} onPicks={setPicks}
+            onScenario={(setup) => setV((old) => ({ ...old, setup }))} />
+          <div className="sticky -bottom-4 grid grid-cols-2 gap-2 bg-card pt-2 pb-4">
+            <Button variant="secondary" onClick={() => popup.current?.close()}>Skip</Button>
+            <Button onClick={() => popup.current?.close()}>Done</Button>
+          </div>
+        </div>
+      </dialog>
+
+      <ScreenshotFields has={(kind) => existing.some((a) => a.kind === kind)} files={files} setFiles={setFiles}
+        removed={removed} setRemoved={setRemoved} setError={setError} />
+      <p role="status" className={`text-sm ${reading ? 'font-medium text-accent' : 'text-muted'}`}>
+        {reading || 'Tip: a screenshot showing the position box fills the prices for you.'}
+      </p>
+
+      <Card title="Strategy">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 text-sm whitespace-pre-line text-muted">
+            {[scenario, strategyNotes].filter(Boolean).join('\n') || 'No scenario chosen yet.'}
+          </p>
+          <Button variant="secondary" onClick={() => popup.current?.showModal()}>Choose scenario</Button>
+        </div>
+      </Card>
+
       <Card title="Trade">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Input label="Date" type="date" required {...bind('trade_date')} />
@@ -146,9 +250,6 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
           </label>
         </div>
       </Card>
-
-      <ScreenshotFields has={(kind) => existing.some((a) => a.kind === kind)} files={files} setFiles={setFiles}
-        removed={removed} setRemoved={setRemoved} setError={setError} />
 
       <ErrorNote>{error}</ErrorNote>
       <div className="flex justify-end gap-2">
