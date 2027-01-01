@@ -5,7 +5,7 @@ import { Button, ErrorNote, Input, Select, Spinner, useToast } from '../componen
 import { checkTrade, pipSize, rMultiple, todayIn } from '../lib/stats';
 import StrategyPicker from '../components/StrategyPicker';
 import { alignment, describe } from '../lib/strategy';
-import { canCapture, captureElement } from '../lib/capture';
+import { canCapture, captureElement, stopCapture } from '../lib/capture';
 import { readChart } from '../lib/readChart';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
@@ -15,16 +15,38 @@ import { checkImage, TIMEFRAMES, type Kind } from './journal/data';
 type Data = { project: Project; analysis: Analysis; recent: HistoryTrade[]; rows: Row[] };
 type Images = Partial<Record<Kind, File>>;
 
-/** One image: capture the chart with a click. Pasting and choosing a file still work. */
-function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (file?: File) => void }) {
+const small = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-line px-2 text-xs font-medium hover:border-accent';
+const main = 'flex h-12 items-center justify-center gap-2 rounded-lg bg-accent-btn px-3 text-sm font-medium text-on-accent';
+
+function usePaste(onPick: (file: File) => void) {
   const toast = useToast();
-  const [url, setUrl] = useState('');
-  useEffect(() => {
-    if (!file) return setUrl('');
-    const next = URL.createObjectURL(file);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [file]);
+  return async () => {
+    try {
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'));
+        if (type) return onPick(new File([await item.getType(type)], 'pasted', { type }));
+      }
+      toast('No image copied yet');
+    } catch {
+      toast('Could not paste. Use Choose file.');
+    }
+  };
+}
+
+function FileButton({ label, className, onPick }: { label: string; className: string; onPick: (file: File) => void }) {
+  return (
+    <label className={`${className} cursor-pointer focus-within:ring-2 focus-within:ring-accent`}>
+      <ImagePlus className="size-4" aria-hidden /> Choose file
+      <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
+        onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) onPick(file); }} />
+    </label>
+  );
+}
+
+/** A picture that is only read for prices and date. It is never kept or uploaded. */
+function Reader({ label, onRead }: { label: string; onRead: (file: File) => void }) {
+  const toast = useToast();
+  const paste = usePaste(onRead);
 
   async function capture() {
     const chart = document.querySelector('iframe[title="Global Charts View"]');
@@ -33,68 +55,62 @@ function Shot({ label, file, onPick }: { label: string; file?: File; onPick: (fi
     const overlays = [...document.querySelectorAll<HTMLElement>('[data-hide-on-capture]')];
     overlays.forEach((el) => { el.style.visibility = 'hidden'; });
     try {
-      onPick(await captureElement(chart));
+      onRead(await captureElement(chart));
     } catch {
       toast('Capture was cancelled. Click again and choose this tab.');
     } finally {
+      // One picture only: sharing ends at once.
+      stopCapture();
       overlays.forEach((el) => { el.style.visibility = ''; });
     }
   }
 
-  async function paste() {
-    try {
-      for (const item of await navigator.clipboard.read()) {
-        const type = item.types.find((t) => t.startsWith('image/'));
-        if (type) return onPick(new File([await item.getType(type)], 'pasted', { type }));
-      }
-      toast('No image copied yet');
-    } catch {
-      toast(canCapture() ? 'Press Ctrl+V to paste' : 'Could not paste. Use Add screenshot.');
-    }
-  }
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" onClick={paste} aria-label={`Paste ${label} to read`} className={`col-span-2 ${main}`}>
+        <ClipboardPaste className="size-5" aria-hidden /> Paste screenshot
+      </button>
+      {canCapture() && (
+        <button type="button" onClick={capture} aria-label={`Capture ${label} to read`} className={small}>
+          <Camera className="size-4" aria-hidden /> Capture chart
+        </button>
+      )}
+      <FileButton label={`${label} to read`} className={`${small} ${canCapture() ? '' : 'col-span-2'}`} onPick={onRead} />
+    </div>
+  );
+}
 
-  const small = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-line text-xs font-medium hover:border-accent';
-  if (url) {
-    return (
-      <div className="relative">
-        <img src={url} alt={label} className="h-24 w-full rounded-lg border border-line object-cover" />
-        <button type="button" onClick={() => onPick(undefined)} aria-label={`Remove ${label}`}
-          className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-md border border-line bg-card">
-          <X className="size-4" aria-hidden />
-        </button>
-      </div>
-    );
-  }
-  // Phones cannot capture the page, so they add a screenshot or paste a copied one.
-  if (!canCapture()) {
-    return (
-      <div className="grid grid-cols-2 gap-2">
-        <label className="flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent-btn text-sm font-medium text-on-accent">
-          <ImagePlus className="size-5" aria-hidden /> Add screenshot
-          <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
-            onChange={(e) => onPick(e.target.files?.[0])} />
-        </label>
-        <button type="button" onClick={paste} aria-label={`Paste ${label}`}
-          className="flex h-12 items-center justify-center gap-2 rounded-lg border border-accent text-sm font-medium">
-          <ClipboardPaste className="size-5" aria-hidden /> Paste image
-        </button>
-      </div>
-    );
-  }
+/** A picture the trader chooses to keep with the trade. */
+function Picture({ label, file, onPick }: { label: string; file?: File; onPick: (file?: File) => void }) {
+  const paste = usePaste(onPick);
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    if (!file) return setUrl('');
+    const next = URL.createObjectURL(file);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [file]);
+
   return (
     <div className="grid grid-cols-2 gap-2" onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => { e.preventDefault(); onPick(e.dataTransfer.files[0]); }}>
-      <Button className="col-span-2 !h-12" onClick={capture} aria-label={`Capture ${label}`}>
-        <Camera className="size-5" aria-hidden /> Capture chart
-      </Button>
-      <button type="button" onClick={paste} className={small} aria-label={`Paste ${label}`}>
-        <ClipboardPaste className="size-4" aria-hidden /> Paste
-      </button>
-      <label className={`${small} cursor-pointer focus-within:border-accent`}>
-        <ImagePlus className="size-4" aria-hidden /> Choose file
-        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" aria-label={`Choose ${label}`}
-          onChange={(e) => onPick(e.target.files?.[0])} />
-      </label>
+      <p className="col-span-2 text-xs font-medium">{label}</p>
+      {url ? (
+        <div className="relative col-span-2">
+          <img src={url} alt={label} className="h-24 w-full rounded-lg border border-line object-cover" />
+          <button type="button" onClick={() => onPick(undefined)} aria-label={`Remove ${label}`}
+            className="absolute top-1 right-1 flex size-8 items-center justify-center rounded-md border border-line bg-card">
+            <X className="size-4" aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <>
+          <button type="button" onClick={paste} className={small} aria-label={`Paste ${label}`}>
+            <ClipboardPaste className="size-4" aria-hidden /> Paste
+          </button>
+          <FileButton label={label} className={small} onPick={onPick} />
+        </>
+      )}
     </div>
   );
 }
@@ -140,32 +156,24 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
     setV((old) => ({ ...old, direction, entry }));
   }
 
-  // A result chosen with a button or read from the exit image saves the trade by itself. Typing does not.
-  const form = useRef<HTMLFormElement>(null);
-  const [autoSave, setAutoSave] = useState<{ exit: string }>();
-  useEffect(() => {
-    if (autoSave && !busy && v.entry && v.stop && v.exit === autoSave.exit) form.current?.requestSubmit();
-    // Runs once for each request, not again when the fields change.
-  }, [autoSave]);
-
-  function close(exit: string) {
-    setV((old) => ({ ...old, exit }));
-    setAutoSave({ exit });
-  }
+  const close = (exit: string) => setV((old) => ({ ...old, exit }));
 
   function pick(kind: Kind, file?: File) {
     const problem = file ? checkImage(file) : '';
     setError(problem);
     if (problem) return;
     setImages((old) => ({ ...old, [kind]: file }));
-    if (kind === 'before') void fill(file);
-    else if (file) void fillExit(file);
   }
 
-  async function fill(file?: File) {
+  function read(file: File, then: (file: File) => Promise<void>) {
+    const problem = checkImage(file);
+    setError(problem);
+    if (!problem) void then(file);
+  }
+
+  async function fill(file: File) {
     latest.current = file;
     fromStop.current = undefined;
-    if (!file) return setReading('');
     setReading('Reading prices from the image…');
     try {
       const trade = await readChart(file, pipSize(project.instrument), side.current);
@@ -188,19 +196,25 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
     }
   }
 
+  const [exitReading, setExitReading] = useState('');
   async function fillExit(file: File) {
+    setExitReading('Reading the exit price…');
     try {
       const trade = await readChart(file, pipSize(project.instrument), side.current);
-      // Only for the same position, and never over a price already entered.
       const exit = trade?.exit;
-      if (!trade || !exit) return;
-      setV((old) => old.exit || (old.entry && Math.abs(Number(old.entry) - trade.entry) > pipSize(project.instrument))
-        ? old : { ...old, exit: exit.toFixed(5) });
-      setAutoSave({ exit: exit.toFixed(5) });
-    } catch { /* the price can be typed */ }
+      if (!trade || !exit) return setExitReading('No exit price found. Tap a button above or type it.');
+      // Only for the same position.
+      if (v.entry && Math.abs(Number(v.entry) - trade.entry) > pipSize(project.instrument)) {
+        return setExitReading('That picture shows a different position, so the exit was not changed.');
+      }
+      close(exit.toFixed(5));
+      setExitReading('Exit price filled. Please check it.');
+    } catch {
+      setExitReading('Could not read the picture. Type the price instead.');
+    }
   }
 
-  // Ctrl+V fills the entry image first, then the exit image.
+  // Ctrl+V adds a journal picture: before first, then after. Reading has its own Paste button.
   useEffect(() => {
     function paste(e: ClipboardEvent) {
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'));
@@ -273,6 +287,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
     setPending(undefined);
     setImages({});
     setReading('');
+    setExitReading('');
     // Keep the date, session and timeframe for the next trade.
     setV((old) => ({ ...old, ...blank }));
     setBusy(false);
@@ -282,7 +297,7 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
 
   const step = 'text-xs font-semibold tracking-wide text-muted uppercase';
   return (
-    <form ref={form} onSubmit={submit} className="grid gap-3">
+    <form onSubmit={submit} className="grid gap-3">
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Direction">
         {(['buy', 'sell'] as const).map((d) => (
           <button key={d} type="button" aria-pressed={v.direction === d} onClick={() => choose(d)}
@@ -294,10 +309,10 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
 
       <p className={step}>1. Entry</p>
       <p className="text-xs text-muted">
-        {canCapture() ? 'Draw the position box on the chart, choose BUY or SELL, then click Capture chart.'
-          : 'Choose BUY or SELL, take a screenshot showing the red stop loss label, then add or paste it here.'} The prices fill in.
+        Read the prices and date from the chart. This picture is <b>not saved</b>.
+        {canCapture() && ' On Windows: press Win+Shift+S, drag over the chart and its replay bar, then tap Paste screenshot.'}
       </p>
-      <Shot label="entry image" file={images.before} onPick={(f) => pick('before', f)} />
+      <Reader label="entry" onRead={(f) => read(f, fill)} />
       {reading && <p role="status" className="text-xs font-medium text-accent">{reading}</p>}
       <div className="grid grid-cols-2 gap-2">
         <Input label="Entry price" {...price} {...bind('entry')} />
@@ -313,15 +328,21 @@ function QuickTrade({ project, lastDate, onSaved }: { project: Project; lastDate
         <Button variant="secondary" disabled={!v.target} onClick={() => close(v.target)}>Hit take profit</Button>
         <Button variant="secondary" disabled={!v.stop} onClick={() => close(v.stop)}>Hit stop loss</Button>
       </div>
-      <p className="text-xs text-muted">The trade saves by itself when you tap a button above or capture the exit.</p>
+      <p className="text-xs text-muted">Or read the exit price from the chart. This picture is not saved.</p>
+      <Reader label="exit" onRead={(f) => read(f, fillExit)} />
+      {exitReading && <p role="status" className="text-xs font-medium text-accent">{exitReading}</p>}
       <Input label="Exit price" {...price} {...bind('exit')} />
-      <Shot label="exit image" file={images.after} onPick={(f) => pick('after', f)} />
 
       {result && (
         <p className={`rounded-lg p-3 text-center text-lg font-bold ${result === 'win' ? 'bg-success/15 text-success' : result === 'loss' ? 'bg-danger/15 text-danger' : 'bg-muted/15'}`} aria-live="polite">
           {result === 'win' ? 'Win' : result === 'loss' ? 'Loss' : 'Break-even'} {r}R · {pips} pips
         </p>
       )}
+
+      <p className={step}>4. Journal pictures</p>
+      <p className="text-xs text-muted">Add your best pictures here. These are saved with the trade.</p>
+      <Picture label="Before picture" file={images.before} onPick={(f) => pick('before', f)} />
+      <Picture label="After picture" file={images.after} onPick={(f) => pick('after', f)} />
 
       <details className="rounded-lg border border-line px-3">
         <summary className="cursor-pointer py-2 text-sm font-medium">More details (optional)</summary>

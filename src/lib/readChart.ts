@@ -43,7 +43,7 @@ async function prepare(file: Blob, maxWidth: number) {
 }
 
 /**
- * The chart shows a date in a small dark box, which is missed when the whole picture is read. Such boxes are
+ * The chart shows a date in a small dark box or on its replay bar, which is missed when the whole picture is read. Such boxes are
  * found and read one at a time.
  */
 async function readDateBox(worker: Awaited<ReturnType<typeof start>>, file: Blob) {
@@ -77,8 +77,9 @@ async function readDateBox(worker: Awaited<ReturnType<typeof start>>, file: Blob
     }
     const w = right - left + 1;
     const h = bottom - top + 1;
-    // A filled, wide, short box: not a candle, a line or the whole of a dark chart.
-    if (w >= 40 && w <= width * 0.7 && h >= 7 && h <= 40 && w >= h * 2.5 && count >= w * h * 0.55) boxes.push({ x: left, y: top, w, h });
+    // A filled, wide, short box: not a candle, a line or the whole of a dark chart. It can be as wide as the
+    // picture, like the chart's replay bar.
+    if (w >= 40 && h >= 7 && h <= 40 && w >= h * 2.5 && count >= w * h * 0.55) boxes.push({ x: left, y: top, w, h });
   }
 
   // The date is on the scale at the bottom, so the lowest boxes are read first.
@@ -92,9 +93,17 @@ async function readDateBox(worker: Awaited<ReturnType<typeof start>>, file: Blob
     const c = crop.getContext('2d', { willReadFrequently: true })!;
     c.fillStyle = '#fff';
     c.fillRect(0, 0, crop.width, crop.height);
-    // White text on the dark box becomes dark text on white.
-    c.filter = 'grayscale(1) invert(1)';
     c.drawImage(image, box.x * shrink, box.y * shrink, sw, sh, 20, 20, sw * zoom, sh * zoom);
+    // Light writing on the dark box becomes black on white. A grey box left grey can be read as solid black.
+    const pixels = c.getImageData(0, 0, crop.width, crop.height);
+    const q = pixels.data;
+    for (let y = 20; y < crop.height - 20; y++) {
+      for (let x = 20; x < crop.width - 20; x++) {
+        const i = (y * crop.width + x) * 4;
+        q[i] = q[i + 1] = q[i + 2] = 0.299 * q[i] + 0.587 * q[i + 1] + 0.114 * q[i + 2] > 140 ? 0 : 255;
+      }
+    }
+    c.putImageData(pixels, 0, 0);
     const date = findDate((await worker.recognize(crop)).data.text);
     if (date) return date;
   }
