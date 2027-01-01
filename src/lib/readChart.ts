@@ -132,12 +132,12 @@ export async function readChart(file: Blob, pip: number, direction: 'buy' | 'sel
   for (const width of [2400, 5000]) {
     const { data } = await worker.recognize(await prepare(file, width));
     const trade = parseChartText(data.text, pip);
-    if (trade) return { ...trade, date: trade.date || await readDateBox(worker, file), exit: runningExit(data.text, trade) };
+    if (trade) return { ...trade, date: trade.date || await readDateBox(worker, file).catch(() => ''), exit: runningExit(data.text, trade) };
     // Only the stop label is in the picture: there is no take profit to fill. A "+$" means there is a
     // second label that the quick copy could not read, so the large one is tried first.
     if (width < 5000 && /\+\s*\$/.test(data.text)) continue;
     const partial = parseStopLabel(data.text, pip, direction);
-    if (partial) return { ...partial, date: partial.date || await readDateBox(worker, file), direction, target: null, exit: null };
+    if (partial) return { ...partial, date: partial.date || await readDateBox(worker, file).catch(() => ''), direction, target: null, exit: null };
   }
   return null;
 }
