@@ -30,6 +30,8 @@ export type Trade = {
   archived_at: string | null;
   created_at: string;
   updated_at: string;
+  account_id?: string | null;
+  profit?: number | null;
 };
 export type Attachment = { id: string; trade_id: string; kind: Kind; storage_path: string };
 

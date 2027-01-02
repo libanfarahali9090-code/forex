@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import StrategyPicker from '../../components/StrategyPicker';
 import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui';
 import { readChart, stopReader, warmReader } from '../../lib/readChart';
@@ -44,6 +44,15 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
   const profile = useAuth().profile!;
   const navigate = useNavigate();
   const toast = useToast();
+  // Live prop firm accounts. The field only appears for someone who has one.
+  const from = useSearchParams()[0].get('account');
+  const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
+  const [account, setAccount] = useState(trade ? trade.account_id ?? '' : from ?? '');
+  const [profit, setProfit] = useState(text(trade?.profit));
+  useEffect(() => {
+    void supabase.from('trading_accounts').select('id, name').eq('owner_id', profile.id).order('created_at')
+      .then(({ data }) => setAccounts(data ?? []));
+  }, [profile.id]);
   const [v, setV] = useState({
     trade_date: trade?.trade_date ?? todayIn(profile.timezone),
     instrument: trade?.instrument ?? 'EURUSD',
@@ -152,7 +161,12 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
 
     setBusy(true);
     setError('');
+    // The result gives the sign, because phone number keyboards often have no minus key.
+    const money = !account || v.result === 'open' || profit.trim() === '' ? null
+      : v.result === 'win' ? Math.abs(Number(profit)) : v.result === 'loss' ? -Math.abs(Number(profit)) : Number(profit);
     const row = {
+      // Only sent when used, so the journal still saves before the live account update is run.
+      ...(account || trade?.account_id ? { account_id: account || null, profit: money } : {}),
       trade_date: v.trade_date || todayIn(profile.timezone),
       instrument: v.instrument,
       direction: v.direction,
@@ -194,7 +208,7 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       return setError('The record was saved, but a screenshot did not upload. Press Save to try again.');
     }
     toast('Record saved');
-    navigate(`/journal/${id}`, { replace: true });
+    navigate(from && account && !trade ? `/live?account=${account}` : `/journal/${id}`, { replace: true });
   }
 
   return (
@@ -219,6 +233,21 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
           </div>
         </div>
       </dialog>
+
+      {accounts.length > 0 && (
+        <Card>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Select label="Live account" value={account} onChange={(e) => setAccount(e.target.value)}>
+              <option value="">None</option>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Select>
+            {account && v.result !== 'open' && (
+              <Input label={v.result === 'loss' ? 'Loss ($)' : v.result === 'win' ? 'Profit ($)' : 'Profit or loss ($)'}
+                type="number" step="0.01" inputMode="decimal" value={profit} onChange={(e) => setProfit(e.target.value)} />
+            )}
+          </div>
+        </Card>
+      )}
 
       <ScreenshotFields has={(kind) => existing.some((a) => a.kind === kind)} files={files} setFiles={setFiles}
         removed={removed} setRemoved={setRemoved} setError={setError} />

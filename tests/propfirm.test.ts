@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { headline, simulate, TEMPLATES, type Rules } from '../src/lib/propfirm.ts';
+import { headline, room, simulate, TEMPLATES, type Rules } from '../src/lib/propfirm.ts';
 
 const rules: Rules = { ...TEMPLATES[0], account_size: 10_000, targets: [10, 5], min_days: 2 };
 const t = (day: number, r: number, created = '') => ({
@@ -71,4 +71,15 @@ test('reports the loss floor and the latest day loss', () => {
   ]).phases.at(-1)!;
   assert.equal(phase.floor, 90_000);
   assert.equal(phase.dayLoss, 1000);
+});
+
+test('recorded money is used instead of R', () => {
+  const o = simulate(rules, [{ ...t(1, 1), profit: 250 }, { ...t(2, -1), r_multiple: null, profit: -100 }]);
+  assert.equal(o.balance, 10_150);
+});
+
+test('shows what can still be lost and made', () => {
+  const o = simulate(rules, [{ ...t(2, -1), profit: -200 }]);
+  assert.deepEqual(room(rules, o, '2026-01-02'), { total: 800, today: 300, target: 1200 });
+  assert.equal(room(rules, o, '2026-01-03').today, 500);
 });

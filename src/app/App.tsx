@@ -30,6 +30,7 @@ import PersonalPage from '../features/personal/PersonalPage';
 import ActivityPage from '../features/admin/ActivityPage';
 import ContentPage from '../features/admin/ContentPage';
 import SystemPage from '../features/admin/SystemPage';
+import LivePage from '../features/live/LivePage';
 import GoalsPage from '../features/goals/GoalsPage';
 import ReportsPage from '../features/reports/ReportsPage';
 import PropFirmsPage from '../features/backtest/PropFirmsPage';
@@ -87,6 +88,7 @@ export default function App() {
         <Route path="backtest/:id/trades/new" element={<HistoryTradeFormPage />} />
         <Route path="backtest/:id/trades/:tradeId" element={<HistoryTradePage />} />
         <Route path="backtest/:id/trades/:tradeId/edit" element={<HistoryTradeFormPage />} />
+        <Route path="live" element={<LivePage />} />
         <Route path="chart" element={<ChartPage />} />
         <Route path="news" element={<NewsPage />} />
         <Route path="news/new" element={<EventFormPage />} />

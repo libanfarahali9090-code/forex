@@ -144,6 +144,20 @@ delete from public.prop_firms;
 set request.jwt.claim.sub = :'bea';
 select t.check((select name = 'Bea rules' from public.prop_firms), 'admin cannot change or delete rules');
 
+-- Live accounts: tied to the owner's own rules, and deleting one keeps its trades.
+set request.jwt.claim.sub = :'cal';
+select t.denied($$insert into public.trading_accounts (name, prop_firm_id) select 'Cal live', id from (values ('00000000-0000-0000-0000-0000000000f1'::uuid)) v(id)$$, 'an account needs real rules of its owner');
+set request.jwt.claim.sub = :'bea';
+insert into public.trading_accounts (id, name, prop_firm_id)
+  select '00000000-0000-0000-0000-0000000000f2', 'Bea live', id from public.prop_firms;
+insert into public.trades (trade_date, instrument, direction, timeframe, account_id, result, profit)
+  values (current_date, 'EURUSD', 'buy', '15M', '00000000-0000-0000-0000-0000000000f2', 'loss', -50);
+set request.jwt.claim.sub = :'cal';
+select t.check((select count(*) = 0 from public.trading_accounts), 'a trader cannot read another trader''s account');
+set request.jwt.claim.sub = :'bea';
+delete from public.trading_accounts where id = '00000000-0000-0000-0000-0000000000f2';
+select t.check((select count(*) = 1 from public.trades where profit = -50 and account_id is null), 'deleting an account keeps its trades');
+
 reset role;
 set role anon;
 set request.jwt.claim.sub = '';

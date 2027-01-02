@@ -21,7 +21,11 @@ export type Rules = {
   notes: string | null;
 };
 
-export type Trade = { trade_date: string; created_at?: string; r_multiple: number | null; result: string };
+export type Trade = {
+  trade_date: string; created_at?: string; r_multiple: number | null; result: string;
+  /** Money made or lost, when it was recorded. It is used instead of R times the risk. */
+  profit?: number | null;
+};
 
 export type Phase = {
   label: string;
@@ -49,12 +53,16 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
 // Money comparisons tolerate floating point noise.
 const reaches = (value: number, limit: number) => value >= limit - 1e-6;
 
+/** Whether a trade says enough to move the balance. */
+export const counts = (t: Trade) => t.result !== 'open' && (t.profit != null || t.r_multiple !== null);
+export const gainOf = (t: Trade, risk: number) => (t.profit != null ? Number(t.profit) : Number(t.r_multiple) * risk);
+
 export function simulate(rules: Rules, rows: Trade[]): Outcome {
   const size = Number(rules.account_size);
   const pct = (n: number) => (size * Number(n)) / 100;
   const risk = pct(rules.risk_pct);
   const trades = rows
-    .filter((t) => t.result !== 'open' && t.r_multiple !== null)
+    .filter(counts)
     .sort((a, b) => a.trade_date.localeCompare(b.trade_date) || (a.created_at ?? '').localeCompare(b.created_at ?? ''));
   const labels = rules.targets.length ? rules.targets.map((_, i) => `Phase ${i + 1}`) : ['Funded account'];
 
@@ -93,7 +101,7 @@ export function simulate(rules: Rules, rows: Trade[]): Outcome {
       phase.to = day;
       phase.trades++;
       dayTrades++;
-      const gain = Number(trade.r_multiple) * risk;
+      const gain = gainOf(trade, risk);
       balance += gain;
       byDay.set(day, (byDay.get(day) ?? 0) + gain);
       phase.profit = round(balance - size);
@@ -128,6 +136,27 @@ export function simulate(rules: Rules, rows: Trade[]): Outcome {
   const allPassed = rules.targets.length > 0 && phases.length === rules.targets.length && last.status === 'passed';
   const status = last.status === 'failed' ? 'failed' : allPassed ? 'passed' : rules.targets.length ? 'active' : 'funded';
   return { status, phases, balance: round(balance) };
+}
+
+/** What can still be lost today and in total, and what is still needed to pass. */
+export function room(rules: Rules, o: Outcome, today: string) {
+  const size = Number(rules.account_size);
+  const pct = (n: number) => (size * Number(n)) / 100;
+  const phase = o.phases.at(-1)!;
+  let floor = phase.floor;
+  // An end-of-day trailing floor has moved up once the last traded day is over.
+  if (rules.drawdown === 'day' && phase.to && phase.to < today) {
+    const moved = o.balance - pct(rules.max_loss_pct);
+    floor = Math.max(floor, rules.locks_at_start ? Math.min(moved, size) : moved);
+  }
+  const over = o.status === 'failed';
+  const total = over ? 0 : Math.max(0, round(o.balance - floor));
+  const lost = phase.to === today ? phase.dayLoss : 0;
+  return {
+    total,
+    today: rules.daily_loss_pct ? Math.max(0, round(Math.min(pct(rules.daily_loss_pct) - lost, total))) : null,
+    target: phase.target === null ? null : Math.max(0, round(pct(phase.target) - phase.profit)),
+  };
 }
 
 /** Short label for lists, such as "Phase 2 in progress". */
