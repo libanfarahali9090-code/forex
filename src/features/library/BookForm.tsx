@@ -85,7 +85,7 @@ function Editor({ book, categories }: { book: Book | null; categories: { id: str
       </Card>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex justify-end gap-2">
-        <Link to={book ? `/library/${book.id}` : '/library'} className={plainLink}>Cancel</Link>
+        <Link to={book ? `/library/${book.id}` : '/library?view=books'} className={plainLink}>Cancel</Link>
         <Button type="submit" busy={busy}>Save book</Button>
       </div>
     </form>

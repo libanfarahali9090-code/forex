@@ -201,13 +201,13 @@ function Notes() {
 
 export default function LibraryPage() {
   const { get, set } = useQuery();
-  const view = ['notes', 'resources'].includes(get('view')) ? get('view') : 'books';
+  const view = ['books', 'notes'].includes(get('view')) ? get('view') : 'resources';
   return (
     <>
       <PageHeader title="Trading Library" action={<Link to="/library/new" className={`${primaryLink} gap-2`}><Plus className="size-4" aria-hidden />Add book</Link>} />
       <div className="mb-3">
-        <Tabs label="Library view" value={view} options={[['books', 'Books'], ['notes', 'My notes'], ['resources', 'Courses']]}
-          onChange={(v) => set({ view: v === 'books' ? '' : v, q: '', kind: '' })} />
+        <Tabs label="Library view" value={view} options={[['resources', 'Courses'], ['books', 'Books'], ['notes', 'My notes']]}
+          onChange={(v) => set({ view: v === 'resources' ? '' : v, q: '', kind: '' })} />
       </div>
       {view === 'books' ? <Books /> : view === 'notes' ? <Notes /> : <CoursesView />}
     </>

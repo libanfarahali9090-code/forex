@@ -171,7 +171,7 @@ export default function BookPage() {
     try {
       await deleteBook(book!);
       toast('Book deleted');
-      navigate('/library', { replace: true });
+      navigate('/library?view=books', { replace: true });
     } catch {
       setError('Could not delete this book.');
       setConfirming(false);
@@ -180,12 +180,12 @@ export default function BookPage() {
   }
 
   if (book === undefined) return error ? <ErrorNote>{error}</ErrorNote> : <Spinner />;
-  if (book === null) return <Empty>Book not found. <Link to="/library" className="text-accent">Back to the library</Link></Empty>;
+  if (book === null) return <Empty>Book not found. <Link to="/library?view=books" className="text-accent">Back to the library</Link></Empty>;
   const editable = book.is_shared ? profile.role === 'admin' : book.owner_id === profile.id;
 
   return (
     <>
-      <Link to="/library" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to the library</Link>
+      <Link to="/library?view=books" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to the library</Link>
       <PageHeader title={book.title} action={editable && (
         <div className="flex gap-2">
           <Link to="edit" className={plainLink}>Edit</Link>

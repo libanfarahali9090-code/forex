@@ -66,7 +66,7 @@ export default function ContentPage() {
       <PageHeader title="Content management" />
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <Tabs label="Content" value={tab} options={[['courses', 'Courses'], ['news', 'Announcements'], ['categories', 'Categories']]} onChange={setTab} />
-        <Link to="/library" className="py-2 text-sm font-medium text-accent">Books (PDF)</Link>
+        <Link to="/library?view=books" className="py-2 text-sm font-medium text-accent">Books (PDF)</Link>
       </div>
       <ErrorNote>{error}</ErrorNote>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
