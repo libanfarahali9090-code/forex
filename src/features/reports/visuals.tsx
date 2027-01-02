@@ -1,6 +1,7 @@
 // Small charts for the reports page. They only draw figures worked out elsewhere.
 import type { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+import { MonthCalendar } from '../../components/research';
 import { signed } from '../../components/tradeViews';
 import { computeStats, cumulativeR, groupRows } from '../../lib/stats';
 import { formatDate } from '../../lib/supabase';
@@ -61,36 +62,56 @@ export function Form({ rows }: { rows: Row[] }) {
   );
 }
 
-const WEEKS = 15;
-const DAY = 86_400_000;
-
-/** One square per day, coloured by the day's net R. Covers the weeks up to the latest record. */
-export function DayMap({ rows }: { rows: Row[] }) {
+/** A month calendar with each day's net R. Opens on the month of the latest record. */
+export function DayCalendar({ rows }: { rows: Row[] }) {
+  const [chosen, setChosen] = useState('');
   const [picked, setPicked] = useState('');
   const days = new Map(groupRows(rows, (r) => r.trade_date).map(([date, list]) => [date, computeStats(list)]));
-  const latest = [...days.keys()].sort().at(-1);
-  if (!latest) return null;
-  const end = Date.parse(`${latest}T00:00:00Z`);
-  const start = end - (((new Date(end).getUTCDay() + 6) % 7) + (WEEKS - 1) * 7) * DAY;
-  const dates = Array.from({ length: WEEKS * 7 }, (_, i) => new Date(start + i * DAY).toISOString().slice(0, 10));
-  // Laid out row by row: one row for each weekday, one column for each week.
-  const cells = Array.from({ length: 7 }, (_, weekday) => dates.filter((_date, i) => i % 7 === weekday)).flat();
+  const month = chosen || [...days.keys()].sort().at(-1)?.slice(0, 7);
+  if (!month) return null;
+  const inMonth = rows.filter((r) => r.trade_date.startsWith(month));
+  const totals = [...days].filter(([date]) => date.startsWith(month)).map(([, s]) => s.netR);
+  const net = computeStats(inMonth).netR;
   const day = days.get(picked);
+
+  const cell = (date: string) => {
+    const s = days.get(date);
+    if (!s) return undefined;
+    const label = `${s.total} ${s.total === 1 ? 'record' : 'records'}, ${signed(s.netR)}`;
+    if (s.open === s.total) return { text: 'open', tone: 'bg-info/15 text-info', label };
+    const short = Math.round(s.netR * 10) / 10;
+    return {
+      text: `${short > 0 ? '+' : ''}${short}`,
+      tone: s.netR > 0 ? 'bg-success/15 text-success' : s.netR < 0 ? 'bg-danger/15 text-danger' : 'bg-warn/15 text-warn',
+      label,
+    };
+  };
+
   return (
-    <div className="mx-auto max-w-md">
-      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))` }}>
-        {cells.map((date) => {
-          const s = days.get(date);
-          if (!s) return <span key={date} aria-hidden className="aspect-square rounded-sm bg-line/40" />;
-          const color = s.netR > 0 ? 'bg-success' : s.netR < 0 ? 'bg-danger' : 'bg-warn';
-          return <button key={date} type="button" aria-label={`${formatDate(date)}, ${signed(s.netR)}`} aria-pressed={picked === date} onClick={() => setPicked(date)}
-            className={`aspect-square min-h-0! min-w-0! rounded-sm ${color} ${picked === date ? 'ring-2 ring-text' : ''}`} />;
-        })}
+    <div className="mx-auto max-w-xl">
+      <MonthCalendar month={month} selected={picked} day={cell} onSelect={setPicked}
+        onMonth={(m) => { setChosen(m); setPicked(''); }} />
+      <div className="mt-3 border-t border-line pt-3" aria-live="polite">
+        {picked ? (
+          <p className="flex justify-between gap-3 text-sm">
+            <span>{formatDate(picked)}</span>
+            <span className={`font-semibold ${day ? tone(day.netR) : 'text-muted'}`}>
+              {day ? `${signed(day.netR)} · ${day.total} ${day.total === 1 ? 'record' : 'records'}` : 'No records'}
+            </span>
+          </p>
+        ) : (
+          <dl className="grid grid-cols-3 text-center">
+            {([['Green days', String(totals.filter((n) => n > 0).length), 'text-success'],
+              ['Red days', String(totals.filter((n) => n < 0).length), 'text-danger'],
+              ['Month', signed(net), tone(net)]] as const).map(([label, value, color]) => (
+              <div key={label}>
+                <dd className={`font-semibold tabular-nums ${color}`}>{value}</dd>
+                <dt className="text-xs text-muted">{label}</dt>
+              </div>
+            ))}
+          </dl>
+        )}
       </div>
-      <p className="mt-2 flex justify-between gap-3 text-xs text-muted" aria-live="polite">
-        {day ? <><span>{formatDate(picked)}</span><span className={`font-semibold ${tone(day.netR)}`}>{signed(day.netR)} · {day.total}</span></>
-          : <><span>{formatDate(dates[0]!)}</span><span>{formatDate(latest)}</span></>}
-      </p>
     </div>
   );
 }

@@ -88,7 +88,7 @@ export function MonthCalendar({ month, marks = [], selected, onMonth, onSelect, 
             return (
               <button key={date} type="button" aria-pressed={selected === date} onClick={() => onSelect(selected === date ? '' : date)}
                 aria-label={`${date}: ${own?.label ?? 'no records'}`}
-                className={`flex h-12 min-w-0 flex-col items-center justify-center rounded-md border leading-tight tabular-nums ${selected === date ? 'border-accent' : 'border-line'} ${own?.tone ?? ''}`}>
+                className={`flex h-12 min-w-0! flex-col items-center justify-center rounded-md border leading-tight tabular-nums ${selected === date ? 'border-accent' : 'border-line'} ${own?.tone ?? ''}`}>
                 <span className={own ? 'text-muted' : 'text-text'}>{i + 1}</span>
                 {own && <span className="text-[11px] font-semibold">{own.text}</span>}
               </button>
@@ -97,7 +97,7 @@ export function MonthCalendar({ month, marks = [], selected, onMonth, onSelect, 
           return (
             <button key={date} type="button" aria-pressed={selected === date} onClick={() => onSelect(selected === date ? '' : date)}
               aria-label={`${date}: ${found.length} entries${strong ? ', includes high impact' : ''}`}
-              className={`flex h-12 flex-col items-center justify-center rounded-md border md:h-16 ${selected === date ? 'border-accent' : strong ? 'border-danger' : 'border-line'}`}>
+              className={`flex h-12 min-w-0! flex-col items-center justify-center rounded-md border md:h-16 ${selected === date ? 'border-accent' : strong ? 'border-danger' : 'border-line'}`}>
               <span className="text-text">{i + 1}</span>
               {found.length > 0 && <span className={`font-semibold ${strong ? 'text-danger' : 'text-accent'}`}>{found.length}</span>}
             </button>

@@ -10,7 +10,7 @@ import { useAuth } from '../auth';
 import { tone } from '../records';
 import { fetchRows, type Row } from './data';
 import { Overview, Projects, Records } from './sections';
-import { DayMap, Form, Ring, Tile } from './visuals';
+import { DayCalendar, Form, Ring, Tile } from './visuals';
 
 const RChart = lazy(() => import('../RChart'));
 const SPANS: [Span, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year'], ['all', 'All'], ['custom', 'Custom']];
@@ -230,7 +230,7 @@ export default function ReportsPage() {
               <Tile icon={Waves} label="Drawdown" value={`${report.maxDrawdown}R`} />
               <Tile icon={CircleDot} label="Open" value={String(report.open)} />
             </div>
-            <Card title="Trading days"><DayMap rows={data!.rows} /></Card>
+            <Card title="Trading days"><DayCalendar rows={data!.rows} /></Card>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
               <Card title="Cumulative R" className="xl:col-span-2">
                 {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
