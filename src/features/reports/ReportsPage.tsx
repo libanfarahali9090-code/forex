@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight, Download, Printer } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, CircleDot, Download, Flame, Printer, Scale, Snowflake, TrendingDown, TrendingUp, Trophy, Waves } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import Donut from '../../components/Donut';
-import { ResultsCard, signed } from '../../components/tradeViews';
+import { signed } from '../../components/tradeViews';
 import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner } from '../../components/ui';
 import { highlights, neighbour, spanRange, summarise, toCsv, type ReportRow, type Span } from '../../lib/report';
 import { computeStats, cumulativeR, groupRows, todayIn } from '../../lib/stats';
@@ -10,6 +10,7 @@ import { useAuth } from '../auth';
 import { tone } from '../records';
 import { fetchRows, type Row } from './data';
 import { Overview, Projects, Records } from './sections';
+import { DayMap, Form, Ring, Tile } from './visuals';
 
 const RChart = lazy(() => import('../RChart'));
 const SPANS: [Span, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year'], ['all', 'All'], ['custom', 'Custom']];
@@ -137,13 +138,14 @@ export default function ReportsPage() {
   if (shown !== 'weekday' && shown !== 'month') groups.sort((a, b) => b.netR - a.netR);
   const widest = Math.max(1, ...groups.map((g) => Math.abs(g.netR)));
 
-  const highlight = (title: string, value: string, detail: string, color = '') => (
-    <div key={title} className="min-w-0 bg-card p-3 md:px-4">
-      <dt className="text-xs text-muted">{title}</dt>
-      <dd className={`truncate text-lg font-semibold tabular-nums ${color}`}>{value}</dd>
-      <dd className="truncate text-xs text-muted">{detail}</dd>
-    </div>
-  );
+  const change = (by: number, unit: string) => {
+    const Icon = by < 0 ? ArrowDown : ArrowUp;
+    return (
+      <span className={`inline-flex items-center gap-1 rounded-full bg-bg px-2.5 py-1 tabular-nums ${tone(by)}`}>
+        <Icon className="size-3" aria-hidden />{difference(by)}{unit}
+      </span>
+    );
+  };
   const record = (t: ReportRow | null) => (t ? `${t.instrument} · ${formatDate(t.trade_date)}` : 'None in this period');
 
   return (
@@ -201,22 +203,34 @@ export default function ReportsPage() {
           </Card>
         ) : (
           <>
-            <div className="grid gap-2">
-              <ResultsCard stats={report} rows={data!.rows} noun="record" />
+            <section aria-label="Results" className="grid gap-3 rounded-2xl border border-line bg-card p-4 shadow-card">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className={`text-4xl font-bold tracking-tight tabular-nums ${tone(report.netR)}`}>{signed(report.netR)}</p>
+                  <p className="text-xs text-muted">{report.total} {report.total === 1 ? 'record' : 'records'}</p>
+                </div>
+                <Ring value={report.winRate} label="Win rate" size="size-20" />
+              </div>
+              <Form rows={data!.rows} />
               {earlier && (
-                <p className="text-sm text-muted">
-                  Against the period before: <span className={`font-semibold ${tone(report.netR - earlier.netR)}`}>{difference(report.netR - earlier.netR)}R</span>
-                  {report.winRate !== null && earlier.winRate !== null && <>, win rate <span className={`font-semibold ${tone(report.winRate - earlier.winRate)}`}>{difference(report.winRate - earlier.winRate)} points</span></>}
-                  {`, ${report.total} records against ${earlier.total}.`}
+                <p className="flex flex-wrap gap-2 text-xs font-semibold">
+                  {change(report.netR - earlier.netR, 'R')}
+                  {report.winRate !== null && earlier.winRate !== null && change(report.winRate - earlier.winRate, '% won')}
+                  <span className="self-center font-normal text-muted">vs before</span>
                 </p>
               )}
+            </section>
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <Tile icon={Trophy} label="Best" color="text-success" value={marks.best ? signed(Number(marks.best.r_multiple)) : '—'} hint={record(marks.best)} />
+              <Tile icon={TrendingDown} label="Worst" color="text-danger" value={marks.worst ? signed(Number(marks.worst.r_multiple)) : '—'} hint={record(marks.worst)} />
+              <Tile icon={Flame} label="Win streak" value={String(marks.winStreak)} />
+              <Tile icon={Snowflake} label="Loss streak" value={String(marks.lossStreak)} />
+              <Tile icon={Scale} label="Factor" value={show(report.profitFactor)} />
+              <Tile icon={TrendingUp} label="Average" value={signed(report.averageR)} />
+              <Tile icon={Waves} label="Drawdown" value={`${report.maxDrawdown}R`} />
+              <Tile icon={CircleDot} label="Open" value={String(report.open)} />
             </div>
-            <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line shadow-card lg:grid-cols-4">
-              {highlight('Best record', marks.best ? signed(Number(marks.best.r_multiple)) : '—', record(marks.best), 'text-success')}
-              {highlight('Worst record', marks.worst ? signed(Number(marks.worst.r_multiple)) : '—', record(marks.worst), 'text-danger')}
-              {highlight('Winning streak', String(marks.winStreak), 'wins in a row')}
-              {highlight('Losing streak', String(marks.lossStreak), 'losses in a row')}
-            </dl>
+            <Card title="Trading days"><DayMap rows={data!.rows} /></Card>
             <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
               <Card title="Cumulative R" className="xl:col-span-2">
                 {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
@@ -231,7 +245,7 @@ export default function ReportsPage() {
                 ]} />
               </Card>
             </div>
-            <Card title="Where your results come from">
+            <Card title="Results by">
               <div className="mb-3 flex flex-wrap gap-1 rounded-xl bg-bg p-1 print:hidden" role="group" aria-label="Group results by">
                 {[...GROUPS, ...(allTraders ? [['trader', 'Trader'] as [Group, string]] : [])].map(([value, text]) => (
                   <button key={value} type="button" aria-pressed={shown === value} onClick={() => setGroup(value)} className={chip(shown === value)}>{text}</button>
@@ -247,22 +261,22 @@ export default function ReportsPage() {
                     <div className="h-2 overflow-hidden rounded-full bg-line/60" aria-hidden>
                       <div className={`h-full rounded-full ${g.netR < 0 ? 'bg-danger' : 'bg-success'}`} style={{ width: `${(Math.abs(g.netR) / widest) * 100}%` }} />
                     </div>
-                    <p className="text-xs text-muted">{g.total} {g.total === 1 ? 'record' : 'records'} · win rate {show(g.winRate, '%')} · average {signed(g.averageR)}</p>
+                    <p className="text-xs text-muted">{g.total} {g.total === 1 ? 'record' : 'records'} · {show(g.winRate, '%')} won</p>
                   </li>
                 ))}
               </ul>
             </Card>
             <div className={`grid grid-cols-[minmax(0,1fr)] items-start gap-4 ${source === 'journal' ? 'lg:grid-cols-2' : ''}`}>
-              <Card title="Rule adherence">
+              <Card title="Rules followed">
                 {report.judged ? (
-                  <>
-                    <p className="text-3xl font-semibold tabular-nums">{report.adherence}%</p>
-                    <div className="my-2 h-2 overflow-hidden rounded-full bg-line/60" aria-hidden>
+                  <div className="flex items-center gap-4">
+                    <span className="text-3xl font-semibold tabular-nums">{report.adherence}%</span>
+                    <div className="h-3 flex-1 overflow-hidden rounded-full bg-line/60" aria-hidden>
                       <div className="h-full rounded-full bg-accent" style={{ width: `${report.adherence}%` }} />
                     </div>
-                    <p className="text-sm text-muted">Rules followed on {report.followed} of {report.judged} records that were marked.</p>
-                  </>
-                ) : <Empty>No records in this period are marked for rule adherence.</Empty>}
+                    <span className="text-sm text-muted tabular-nums">{report.followed}/{report.judged}</span>
+                  </div>
+                ) : <Empty>Not marked yet.</Empty>}
               </Card>
               {source === 'journal' && (
                 <Card title="Mistakes">

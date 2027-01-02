@@ -1,5 +1,5 @@
 // The parts of the reports page that go beyond the figures of one kind of record.
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { BookMarked, BookOpen, ChevronDown, ChevronRight, LineChart, Plus, Target } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { signed } from '../../components/tradeViews';
@@ -14,6 +14,7 @@ import { VerdictChip } from '../backtest/prop';
 import { fetchGoals, isDone, type Goal } from '../goals/data';
 import { tone } from '../records';
 import { fetchLab, fetchRows, type Row } from './data';
+import { Curves, Form, Ring, Tile } from './visuals';
 
 const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
 type Lab = Awaited<ReturnType<typeof fetchLab>> & { rows: Row[] };
@@ -114,6 +115,7 @@ export function Records({ rows, name, showTrader, source }: { rows: Row[]; name:
 type Source = 'journal' | Account;
 const TITLES: Record<Source, string> = { journal: 'Journal', ...ACCOUNTS };
 const DOTS: Record<Source, string> = { journal: 'bg-info', personal: 'bg-accent', prop: 'bg-warn' };
+const LINES: Record<Source, string> = { journal: 'var(--info)', personal: 'var(--accent)', prop: 'var(--warn)' };
 type Other = { analyses: number; goals: Goal[]; books?: number; finished?: number; entries?: number };
 
 /** Journal, personal account and prop firm side by side. They are compared, never added up. */
@@ -172,7 +174,7 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
     return () => { stale = true; };
   }, [owner, from, to, profile.id]);
 
-  const columns = useMemo(() => (data?.key === key ? data.sets.map(([source, rows]) => ({ source, s: summarise(rows) })) : undefined), [data, key]);
+  const columns = useMemo(() => (data?.key === key ? data.sets.map(([source, rows]) => ({ source, rows, s: summarise(rows) })) : undefined), [data, key]);
   const figures: [string, (s: ReturnType<typeof summarise>) => string][] = [
     ['Records', (s) => String(s.total)], ['Wins', (s) => String(s.wins)], ['Losses', (s) => String(s.losses)], ['Break-even', (s) => String(s.breakeven)],
     ['Win rate', (s) => show(s.winRate, '%')], ['Net R', (s) => signed(s.netR)], ['Average R', (s) => signed(s.averageR)],
@@ -222,23 +224,37 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
             </span>
             {c.s.total ? (
               <>
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className={`text-3xl font-bold tracking-tight tabular-nums ${tone(c.s.netR)}`}>{signed(c.s.netR)}</span>
-                  <span className="text-xs text-muted">{c.s.total} {c.s.total === 1 ? 'record' : 'records'}</span>
+                <span className="flex items-center justify-between gap-3">
+                  <span className="grid min-w-0 gap-2">
+                    <span className={`text-3xl font-bold tracking-tight tabular-nums ${tone(c.s.netR)}`}>{signed(c.s.netR)}</span>
+                    <Form rows={c.rows} />
+                  </span>
+                  <Ring value={c.s.winRate} label="Win rate" size="size-[4.5rem]" />
                 </span>
-                <span className="grid grid-cols-3 gap-2">
-                  {[['Win rate', show(c.s.winRate, '%')], ['Factor', show(c.s.profitFactor)], ['Drawdown', `${c.s.maxDrawdown}R`]].map(([label, value]) => (
-                    <span key={label} className="min-w-0 rounded-lg bg-bg px-2 py-2">
-                      <span className="block truncate text-xs text-muted">{label}</span>
-                      <span className="block text-sm font-semibold tabular-nums">{value}</span>
-                    </span>
-                  ))}
+                <Curves series={[{ rows: c.rows, color: LINES[c.source] }]} className="h-12" />
+                <span className="flex justify-between gap-2 text-xs text-muted">
+                  <span><b className="text-text tabular-nums">{c.s.total}</b> {c.s.total === 1 ? 'record' : 'records'}</span>
+                  <span>Factor <b className="text-text tabular-nums">{show(c.s.profitFactor)}</b></span>
+                  <span>Drawdown <b className="text-text tabular-nums">{c.s.maxDrawdown}R</b></span>
                 </span>
               </>
-            ) : <span className="text-sm text-muted">No records</span>}
+            ) : <span className="flex items-center gap-2 text-sm text-muted"><Plus className="size-4" aria-hidden />No records yet</span>}
           </button>
         ))}
       </section>
+      {columns.filter((c) => c.s.total).length > 1 && (
+        <Card title="Compare">
+          <Curves series={columns.map((c) => ({ rows: c.rows, color: LINES[c.source] }))} className="h-40" />
+          <ul className="mt-3 flex flex-wrap justify-center gap-4 text-xs">
+            {columns.filter((c) => c.s.total).map((c) => (
+              <li key={c.source} className="flex items-center gap-1.5">
+                <span aria-hidden className={`size-2.5 rounded-full ${DOTS[c.source]}`} />{TITLES[c.source]}
+                <b className={`tabular-nums ${tone(c.s.netR)}`}>{signed(c.s.netR)}</b>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       <details className="group rounded-xl border border-line bg-card shadow-card print:hidden">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
           All figures<ChevronDown className="size-5 shrink-0 text-muted group-open:rotate-180" aria-hidden />
@@ -249,19 +265,20 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
       <div className="hidden print:block">{comparison}</div>
       <Projects account="prop" owner={owner} name={name} />
       <Projects account="personal" owner={owner} name={name} />
-      <Card title="Study">
+      <section aria-label="Study">
         {!other || other.key !== key ? <Spinner /> : (
-          <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {[['Analyses', String(other.analyses)], ['Goals', `${done} of ${other.goals.length}`],
-              ...(other.entries === undefined ? [] : [['Journal entries', String(other.entries)], ['Books reading / finished', `${other.books} / ${other.finished}`]])].map(([label, value]) => (
-              <div key={label} className="min-w-0 rounded-lg bg-bg p-3">
-                <dt className="text-xs text-muted">{label}</dt>
-                <dd className="text-lg font-semibold tabular-nums">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+            <Tile icon={LineChart} label="Analyses" value={String(other.analyses)} />
+            <Tile icon={Target} label="Goals done" value={`${done}/${other.goals.length}`} />
+            {other.entries !== undefined && (
+              <>
+                <Tile icon={BookMarked} label="Journal entries" value={String(other.entries)} />
+                <Tile icon={BookOpen} label="Books read" value={String(other.finished)} hint={`${other.books} being read`} />
+              </>
+            )}
+          </div>
         )}
-      </Card>
+      </section>
     </>
   );
 }
