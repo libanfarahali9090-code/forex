@@ -1,4 +1,4 @@
-import { Calculator, ChevronLeft, ChevronRight, Menu, Search, Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, Plus, Settings, User, Users } from 'lucide-react';
+import { Calculator, ChevronLeft, ChevronRight, Menu, Search, Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, Plus, Settings, Trophy, User, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
@@ -14,6 +14,7 @@ const workspace: Item[] = [
   { to: '/journal', label: 'Journal', icon: NotebookPen, tone: 'bg-info/15 text-info' },
   { to: '/backtest', label: 'Backtesting', icon: FlaskConical, tone: 'bg-warn/15 text-warn' },
 ];
+const live: Item = { to: '/live', label: 'Live prop firm', icon: Trophy, tone: 'bg-warn/15 text-warn' };
 const calculator: Item = { to: '/calculator', label: 'Calculator', icon: Calculator, tone: 'bg-accent/15 text-accent' };
 const account: Item[] = [
   { to: '/profile', label: 'Profile', icon: User, tone: 'bg-info/15 text-info' },
@@ -122,7 +123,7 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
   const term = query.trim().toLowerCase();
   const match = (items: Item[]) => items.filter((i) => i.label.toLowerCase().includes(term));
   const groups = [
-    { title: 'Trading', items: match([...workspace, calculator]) },
+    { title: 'Trading', items: match([...workspace, live, calculator]) },
     { title: 'Research', items: match(research) },
     { title: 'Progress', items: match(progress) },
     { title: 'Admin', items: profile?.role === 'admin' ? match(admin) : [] },

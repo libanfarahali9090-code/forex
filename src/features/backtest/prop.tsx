@@ -38,7 +38,7 @@ function Meter({ label, used, limit, text, danger }: { label: string; used: numb
   );
 }
 
-function PhaseBlock({ phase, rules }: { phase: Phase; rules: Rules }) {
+export function PhaseBlock({ phase, rules }: { phase: Phase; rules: Rules }) {
   const size = Number(rules.account_size);
   const of = (n: number) => (size * Number(n)) / 100;
   const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
