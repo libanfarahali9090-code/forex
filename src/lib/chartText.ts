@@ -72,8 +72,9 @@ function repairTarget(text: string, pip: number): ChartTrade | null {
   // The chart writes a price with one more decimal than a pip.
   const price = (s: string) => /[.,]/.test(s) ? number(s) : Number(s) / 10 ** (places + 1);
   const distances = (s: string) => /[., ]/.test(s) ? [number(s.replace(' ', '.'))] : [Number(s), Number(s) / 10];
-  const end = String.raw`\s*p[il1|p][pfs]s?`;
-  const stops = [...text.matchAll(new RegExp(String.raw`[-–—]\s*[$sS]?[\d.,]*\d\s+(\d{1,6}(?:[.,]\d{2,5})?)\s+(\d{1,5}(?:[.,]\d)?)` + end, 'gi'))];
+  // "pips" in small writing comes out as pps, pgs, pes and the like.
+  const end = String.raw`\s*p[a-z1|]{1,3}\b`;
+  const stops = [...text.matchAll(new RegExp(String.raw`[-–—~]\s*[$sS]?[\d.,]*\d\s+(\d{1,6}(?:[.,]\d{2,5})?)\s+(\d{1,5}(?:[.,]\d)?)` + end, 'gi'))];
   const targets = [...text.matchAll(new RegExp(String.raw`\+.*?\b(\d{1,6}[.,]?\d{2,5})\s+(\d{1,4}(?:[., ]?\d)?)` + end, 'gi'))];
   const found = new Map<string, ChartTrade>();
   for (const [, stopText, riskText] of stops) {
@@ -134,4 +135,58 @@ export function parseStopLabel(text: string, pip: number, direction: 'buy' | 'se
   const stop = number(found[0][1]);
   const entry = stop + (direction === 'buy' ? 1 : -1) * number(found[0][2]) * pip;
   return { stop, entry: Number(entry.toFixed(5)), date: findDate(text) };
+}
+
+/**
+ * Small writing often garbles the take profit's "pips", while its price still reads well. The money on the two
+ * labels checks that price instead: reward and risk are in the same proportion as the gain and the loss. The
+ * stop label still has to be complete, as it says where the entry is.
+ */
+export function parseByMoney(text: string, pip: number): ChartTrade | null {
+  const source = ungroup(text);
+  const places = Math.round(-Math.log10(pip));
+  // A lost decimal point is put back: the chart writes a price with one more decimal than a pip.
+  const price = (s: string) => /[.,]/.test(s) ? number(s) : Number(s) / 10 ** (places + 1);
+  const stops = [...source.matchAll(/[-–—~]\s*\$\s*(\d+[.,]\d{2})\s+(\d{1,6}(?:[.,]\d{2,5})?)\s+(\d{1,4}(?:[.,]\d)?)\s*p[a-z1|]{1,3}\b/gi)];
+  // The plus sign is often lost or read as a letter, but a gain is never written with a minus.
+  const targets = [...source.matchAll(/(?<![-–—~][\s$]{0,2}|[\d.,])[$§s]\s*(\d+[.,]\d{2})\s+(\d{1,6}[.,]?\d{2,5})(?!\d)/g)];
+  const found = new Map<string, ChartTrade>();
+  for (const [, lossText, stopText, pipsText] of stops) {
+    const stop = price(stopText);
+    // "21.2 pips" can lose its point too.
+    const risks = /[.,]/.test(pipsText) ? [number(pipsText)] : [Number(pipsText), Number(pipsText) / 10];
+    for (const [, gainText, targetText] of targets) {
+      const target = price(targetText);
+      const side = target > stop ? 1 : -1;
+      for (const risk of risks) {
+        const entry = stop + side * risk * pip;
+        const reward = (side * (target - entry)) / pip;
+        const expected = (risk * number(gainText)) / number(lossText);
+        if (!(expected > 0) || Math.abs(reward - expected) > Math.max(0.6, expected * 0.01)) continue;
+        const value = Number(entry.toFixed(5));
+        found.set(`${value} ${stop} ${target}`, { direction: side > 0 ? 'buy' : 'sell', entry: value, stop, target, date: findDate(text) });
+      }
+    }
+  }
+  // A screen's dots can spoil one digit of the take profit. The money then gives the price, as long as what
+  // was read differs from it by no more than that one digit.
+  if (!found.size) {
+    for (const [, lossText, stopText, pipsText] of stops) {
+      const stop = price(stopText);
+      const risk = /[.,]/.test(pipsText) ? number(pipsText) : Number(pipsText) / 10;
+      for (const [, gainText, targetText] of targets) {
+        const read = price(targetText);
+        const side = read > stop ? 1 : -1;
+        const reward = Math.round((risk * number(gainText) / number(lossText)) * 10) / 10;
+        const entry = Number((stop + side * risk * pip).toFixed(5));
+        const target = Number((entry + side * reward * pip).toFixed(5));
+        const digits = (n: number) => n.toFixed(places + 1).replace('.', '');
+        const [a, b] = [digits(read), digits(target)];
+        if (!(reward > 0) || a.length !== b.length || [...a].filter((d, i) => d !== b[i]).length > 1) continue;
+        found.set(`${entry} ${stop} ${target}`, { direction: side > 0 ? 'buy' : 'sell', entry, stop, target, date: findDate(text) });
+      }
+    }
+  }
+  // Two answers that both fit mean a digit cannot be trusted.
+  return found.size === 1 ? [...found.values()][0] : null;
 }
