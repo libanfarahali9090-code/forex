@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Card, Input, PageHeader, Select } from '../components/ui';
+import { ArrowLeftRight, Percent, Scale, ShieldAlert, Tag, Target, Wallet, type LucideIcon, Info, OctagonX } from 'lucide-react';
+import { useEffect, useId, useRef, useState, type InputHTMLAttributes } from 'react';
+import { Card, PageHeader } from '../components/ui';
 import { lotsForPips, rateFor } from '../lib/stats';
 
 // More pairs than the journal records; nothing here is saved to the account.
@@ -34,7 +35,30 @@ function useCount(value: number) {
   return shown;
 }
 
-const chip = 'h-9 flex-1 rounded-lg border text-sm font-medium transition active:scale-95 motion-reduce:transition-none';
+const chip = 'h-11 flex-1 rounded-xl border text-sm font-semibold transition active:scale-95 motion-reduce:transition-none';
+const box = 'flex min-w-0 items-center gap-3 rounded-xl border border-line bg-bg-2 p-2 pr-3 focus-within:border-accent';
+
+const Icon = ({ icon: I, tint }: { icon: LucideIcon; tint: string }) => (
+  <span aria-hidden className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${tint}`}><I className="size-5" /></span>
+);
+
+/** A number with a picture and one word. `name` is the full meaning, for screen readers. */
+function Field({ icon, tint, word, name, unit, ...props }: InputHTMLAttributes<HTMLInputElement> & {
+  icon: LucideIcon; tint: string; word: string; name: string; unit?: string;
+}) {
+  const id = useId();
+  return (
+    <div className={box}>
+      <Icon icon={icon} tint={tint} />
+      <label htmlFor={id} className="min-w-0 flex-1">
+        <span aria-hidden className="block truncate text-xs text-muted">{word}</span>
+        <input id={id} aria-label={name} type="number" inputMode="decimal" min="0" step="any" {...props}
+          className="w-full min-w-0 bg-transparent text-lg font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-muted/60" />
+      </label>
+      {unit && <span aria-hidden className="text-xs text-muted">{unit}</span>}
+    </div>
+  );
+}
 
 /** Position size before a trade. Nothing here is saved to the account. */
 export default function CalculatorPage() {
@@ -68,19 +92,18 @@ export default function CalculatorPage() {
   // Share of the bar taken by the stop; the rest is the target.
   const riskShare = ratio === null ? 100 : 100 / (1 + ratio);
 
-  const note = lots === null ? (pips > 0 && needed && !(Number(rate) > 0) ? `Enter the ${needed} price.` : 'Enter your stop loss in pips.')
-    : lots === 0 ? 'This risk is too small for 0.01 lots.'
+  const note = lots === null ? (pips > 0 && needed && !(Number(rate) > 0) ? `Add ${needed} price` : 'Add your stop')
+    : lots === 0 ? 'Risk too small'
       : `${Math.round(lots * (pair === 'XAUUSD' ? 100 : 100_000)).toLocaleString('en-US')} ${pair === 'XAUUSD' ? 'ounces' : 'units'}`;
 
   return (
     <div className="mx-auto grid max-w-xl gap-4">
-      <PageHeader title="Position calculator" />
+      <PageHeader title="Calculator" />
 
-      <section className="rise relative overflow-hidden rounded-2xl border border-accent/30 bg-card p-5 text-center shadow-card">
+      <section className="rise relative overflow-hidden rounded-2xl border border-accent/30 bg-card p-4 text-center shadow-card sm:p-5">
         <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 size-56 -translate-x-1/2 rounded-full bg-accent/20 blur-3xl" />
         <div aria-hidden className="relative">
-          <p className="text-sm text-muted">Position size</p>
-          <p className={`mt-1 text-5xl font-bold tracking-tight tabular-nums transition-colors ${lots ? 'text-accent' : 'text-muted'}`}>
+          <p className={`text-6xl font-bold tracking-tight tabular-nums transition-colors ${lots ? 'text-accent' : 'text-muted'}`}>
             {lots === null ? '0.00' : shownLots.toFixed(2)}<span className="ml-2 text-xl font-semibold">lots</span>
           </p>
           <p className="mt-1 text-sm text-muted">{note}</p>
@@ -88,20 +111,18 @@ export default function CalculatorPage() {
             <span className="rounded-full bg-danger transition-all duration-500 motion-reduce:transition-none" style={{ width: `${riskShare}%` }} />
             <span className="flex-1 rounded-full bg-success" />
           </div>
-          <div className="mt-3 flex items-end justify-between gap-2 text-left">
-            <div>
-              <p className="text-xs text-muted">Risk</p>
-              <p className="font-semibold text-danger tabular-nums">{risk > 0 ? money(shownRisk) : '—'}</p>
-            </div>
-            {ratio !== null && (
-              <p key={ratio} className="rise rounded-full border border-line px-3 py-1 text-sm font-semibold tabular-nums">
-                {Math.round(ratio * 100) / 100} : 1
-              </p>
-            )}
-            <div className="text-right">
-              <p className="text-xs text-muted">Profit at target</p>
-              <p className="font-semibold text-success tabular-nums">{reward === null ? '—' : money(shownReward)}</p>
-            </div>
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            {([
+              [ShieldAlert, 'bg-danger/15 text-danger', 'text-danger', risk > 0 ? money(shownRisk) : '—', 'Risk'],
+              [Scale, 'bg-info/15 text-info', 'text-text', ratio === null ? '—' : `${Math.round(ratio * 100) / 100} : 1`, 'Ratio'],
+              [Target, 'bg-success/15 text-success', 'text-success', reward === null ? '—' : money(shownReward), 'Profit'],
+            ] as const).map(([picture, tint, color, value, word]) => (
+              <div key={word} className="flex min-w-0 flex-col items-center gap-1">
+                <Icon icon={picture} tint={`rounded-full! ${tint}`} />
+                <span className={`max-w-full truncate text-sm font-semibold tabular-nums sm:text-base ${color}`}>{value}</span>
+                <span className="text-xs text-muted">{word}</span>
+              </div>
+            ))}
           </div>
         </div>
         <p role="status" className="sr-only">
@@ -110,40 +131,41 @@ export default function CalculatorPage() {
       </section>
 
       <Card className="rise [animation-delay:80ms]">
-        <div className="grid gap-4">
-          <Select label="Pair" value={pair} onChange={(e) => keep('calc-pair', setPair, e.target.value)}>
-            {PAIRS.map((i) => <option key={i}>{i}</option>)}
-          </Select>
+        <div className="grid gap-3">
+          <div className={box}>
+            <Icon icon={ArrowLeftRight} tint="bg-accent/15 text-accent" />
+            <select aria-label="Pair" value={pair} onChange={(e) => keep('calc-pair', setPair, e.target.value)}
+              className="h-10 min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none [&>option]:bg-card">
+              {PAIRS.map((i) => <option key={i}>{i}</option>)}
+            </select>
+          </div>
 
           {needed && (
             <div key={needed} className="rise">
-              <Input label={`${needed} price now`} type="number" inputMode="decimal" min="0" step="any" value={rate}
+              <Field icon={Tag} tint="bg-warn/15 text-warn" word={needed} name={`${needed} price now`} value={rate}
                 onChange={(e) => setRates({ ...rates, [needed]: e.target.value })} />
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Stop loss (pips)" type="number" inputMode="decimal" min="0" step="any" placeholder="20" value={stop} onChange={(e) => setStop(e.target.value)} />
-            <Input label="Take profit (pips)" type="number" inputMode="decimal" min="0" step="any" placeholder="Optional" value={target} onChange={(e) => setTarget(e.target.value)} />
-          </div>
+          <Field icon={OctagonX} tint="bg-danger/15 text-danger" word="Stop loss" name="Stop loss (pips)" unit="pips" placeholder="20" value={stop} onChange={(e) => setStop(e.target.value)} />
+          <Field icon={Target} tint="bg-success/15 text-success" word="Take profit" name="Take profit (pips)" unit="pips" placeholder="40" value={target} onChange={(e) => setTarget(e.target.value)} />
 
-          <Input label="Balance (USD)" type="number" inputMode="decimal" min="0" step="any" value={balance} onChange={(e) => keep('calc-balance', setBalance, e.target.value)} />
-
-          <div className="grid gap-2">
-            <Input label="Risk (%)" type="number" inputMode="decimal" min="0" max="100" step="any" value={percent} onChange={(e) => keep('calc-risk', setPercent, e.target.value)} />
-            <div className="flex gap-2">
-              {RISKS.map((r) => (
-                <button key={r} type="button" aria-pressed={percent === r} onClick={() => keep('calc-risk', setPercent, r)}
-                  className={`${chip} ${percent === r ? 'border-accent bg-accent/15 text-accent' : 'border-line text-muted hover:text-text'}`}>
-                  {r}%
-                </button>
-              ))}
-            </div>
+          <Field icon={Wallet} tint="bg-info/15 text-info" word="Balance" name="Balance (USD)" unit="USD" value={balance} onChange={(e) => keep('calc-balance', setBalance, e.target.value)} />
+          <Field icon={Percent} tint="bg-warn/15 text-warn" word="Risk" name="Risk (%)" unit="%" max="100" value={percent} onChange={(e) => keep('calc-risk', setPercent, e.target.value)} />
+          <div className="flex gap-2">
+            {RISKS.map((r) => (
+              <button key={r} type="button" aria-pressed={percent === r} onClick={() => keep('calc-risk', setPercent, r)}
+                className={`${chip} ${percent === r ? 'border-accent bg-accent/15 text-accent' : 'border-line text-muted hover:text-text'}`}>
+                {r}%
+              </button>
+            ))}
           </div>
         </div>
       </Card>
 
-      <p className="text-xs text-muted">Estimate before spread, commission and swap. Lot size is rounded down.</p>
+      <p className="flex items-center justify-center gap-1.5 text-xs text-muted">
+        <Info className="size-3.5" aria-hidden />Estimate, before broker costs
+      </p>
     </div>
   );
 }
