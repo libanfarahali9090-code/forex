@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findDate, parseChartText } from '../src/lib/chartText.ts';
+import { findDate, parseByMoney, parseChartText } from '../src/lib/chartText.ts';
 
 test('reads a short position from its two labels', () => {
   const text = '-$98.82 1.07150 12.2 pips\n0.81 lots 1:3.16\n+$312.66 1.06642 38.6 pips\n12/22/2026 07:45 PM';
@@ -108,4 +108,17 @@ test('ignores a running amount that would put price past the stop or take profit
   const trade = { direction: 'sell' as const, entry: 1.06713, stop: 1.07, target: 1.06112, date: '' };
   assert.equal(runningExit('-$97.58\nRunning +$150.20', trade), 1.06271);
   assert.equal(runningExit('-$97.58\nRunning +$1850.20', trade), null);
+});
+
+test('small writing: pips read as pps or pgs and a price without its point', () => {
+  const t = parseChartText('+$217.14 1.15288 46.2 pps\n-$99.84 114614 212pgs', 0.0001);
+  assert.deepEqual([t?.direction, t?.entry, t?.stop, t?.target], ['buy', 1.14826, 1.14614, 1.15288]);
+});
+
+test('take profit confirmed by the money when its pips are unreadable', () => {
+  const t = parseByMoney('+$217.14 1.15288 bis |\n-$99.64 1.14614 21.2 pips', 0.0001);
+  assert.deepEqual([t?.direction, t?.entry, t?.stop, t?.target], ['buy', 1.14826, 1.14614, 1.15288]);
+  // One spoiled digit is put right by the money; two are too many to trust.
+  assert.equal(parseByMoney('s§217.14 115208 bis\n-$99.64 1.14614 21.2 pips', 0.0001)?.target, 1.15288);
+  assert.equal(parseByMoney('+$217.14 1.15207 bis\n-$99.64 1.14614 21.2 pips', 0.0001), null);
 });

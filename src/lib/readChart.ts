@@ -1,4 +1,4 @@
-import { findDate, finishedExit, parseChartText, parseStopLabel, runningExit, type ChartTrade } from './chartText';
+import { findDate, finishedExit, parseByMoney, parseChartText, parseStopLabel, runningExit, type ChartTrade } from './chartText';
 
 /**
  * Small coloured text on a chart reads far better enlarged and as dark text on white. One capture can hold a
@@ -79,7 +79,7 @@ async function readLabels(worker: Awaited<ReturnType<typeof start>>, file: Blob)
  * On a light chart the labels are only red and green writing, with the price and pips in grey beside it. The
  * coloured words are found, and the line starting at each is read on its own.
  */
-async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob, contrast: number) {
+async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob, contrast: number, tilted = false) {
   const image = await createImageBitmap(file);
   const canvas = document.createElement('canvas');
   canvas.width = image.width;
@@ -91,7 +91,7 @@ async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob, 
 
   const { PSM } = await import('tesseract.js');
   // Each crop is one line, and reading it as such keeps the price and pips in order.
-  await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_LINE });
+  await worker.setParameters({ tessedit_pageseg_mode: tilted ? PSM.SPARSE_TEXT : PSM.SINGLE_LINE });
   const texts: string[] = [];
   for (const sign of ['-', '+']) {
     const marked = new Uint8Array(width * height);
@@ -117,12 +117,17 @@ async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob, 
       word.y = top;
       word.letters++;
     }
-    for (const word of words.filter((w) => w.w >= w.h * 2.5).sort((a, b) => b.letters - a.letters).slice(0, 5)) {
+    for (const word of words.filter((w) => w.w >= w.h * 2.5).sort((a, b) => b.letters - a.letters).slice(0, 12)) {
       const x = Math.max(0, word.x - word.h);
       const y = Math.max(0, word.y - Math.round(word.h / 2));
       // The price and pips follow the amount, within a few times its width.
-      const line = { x, y, w: Math.min(word.w * 6, width - x), h: Math.min(word.h * 2, height - y) };
-      const crop = enlarge(image, line, 1, (r, g, b) => 255 - (255 - Math.min(r, g, b)) * contrast);
+      // A tilted line climbs or drops out of a tight crop, so more is taken above and below it.
+      const line = tilted
+        ? { x, y: Math.max(0, word.y - word.h * 2), w: Math.min(word.w * 6, width - x), h: Math.min(word.h * 5, height - Math.max(0, word.y - word.h * 2)) }
+        : { x, y, w: Math.min(word.w * 6, width - x), h: Math.min(word.h * 2, height - y) };
+      // A photographed screen is never pure white, so its own background level is treated as white.
+      const paper = tilted ? background(context.getImageData(line.x, line.y, line.w, line.h).data) : 255;
+      const crop = enlarge(image, line, 1, (r, g, b) => 255 - (paper - Math.min(r, g, b)) * contrast);
       const text = (await worker.recognize(crop)).data.text.trim();
       // The words say what happened to the trade, so a line that has them is kept as it is.
       texts.push(/running|[wv][o0]n|l[o0]st/i.test(text) ? text : text.replace(/^[^$\d]*\$/, `${sign}$`));
@@ -133,6 +138,15 @@ async function readLines(worker: Awaited<ReturnType<typeof start>>, file: Blob, 
 }
 
 type Box = { x: number; y: number; w: number; h: number };
+
+/** The usual brightness behind the writing: the middle value of the pixels. */
+function background(p: Uint8ClampedArray) {
+  const shades = new Uint32Array(256);
+  for (let i = 0; i < p.length; i += 4) shades[Math.min(p[i], p[i + 1], p[i + 2])]++;
+  let level = 0;
+  for (let seen = shades[0]; seen < p.length / 8 && level < 255; seen += shades[++level]);
+  return level;
+}
 
 /** Filled, wide, short boxes among the marked pixels: not a candle, a line or the whole of a dark chart. */
 function filledBoxes(marked: Uint8Array, width: number, height: number, tallest: number) {
@@ -277,17 +291,34 @@ export async function readChart(file: Blob, pip: number, direction: 'buy' | 'sel
     if (written) return complete(written, lines);
   }
 
+  // The take profit can be confirmed by the money on the labels when its pips are unreadable.
+  const read = `${labels}\n${lines}`;
+  const byMoney = parseByMoney(read, pip);
+  if (byMoney) return complete(byMoney, read);
+
+  let seen = read;
   for (const width of [2400, 5000]) {
     const { data } = await worker.recognize(await prepare(file, width));
-    const trade = parseChartText(data.text, pip);
+    seen = `${seen}\n${data.text}`;
+    const trade = parseChartText(data.text, pip) ?? parseByMoney(seen, pip);
     if (trade) return { ...trade, date: await readDateBox(worker, file) || trade.date, exit: runningExit(data.text, trade) ?? finishedExit(data.text, trade) };
     // Only the stop label is in the picture: there is no take profit to fill. A "+$" means there is a
     // second label that the quick copy could not read, so the large one is tried first.
-    if (width < 5000 && /\+\s*\$/.test(data.text)) continue;
+    // A second label also makes the piece-by-piece reading below worth trying first.
+    if (/\+\s*\$/.test(data.text)) continue;
     const partial = parseStopLabel(data.text, pip, direction);
     if (partial) return { ...partial, date: await readDateBox(worker, file) || partial.date, direction, target: null, exit: null };
   }
+  // A photo of the screen is tilted and grainy: a roomier piece around each label is read, shrunk if the
+  // writing is large, which smooths the screen's dots.
+  for (const contrast of [2, 1.5, 3]) {
+    const roomy = await readLines(worker, file, contrast, true);
+    lines = `${lines}\n${roomy}`;
+    seen = `${seen}\n${roomy}`;
+    const photographed = parseChartText(lines, pip) ?? parseByMoney(seen, pip);
+    if (photographed) return complete(photographed, lines);
+  }
   // The red label read on its own is still good when nothing else was.
-  const stop = parseStopLabel(labels, pip, direction) ?? parseStopLabel(lines, pip, direction);
+  const stop = parseStopLabel(labels, pip, direction) ?? parseStopLabel(lines, pip, direction) ?? parseStopLabel(seen, pip, direction);
   return stop ? { ...stop, date: await readDateBox(worker, file) || stop.date, direction, target: null, exit: null } : null;
 }
