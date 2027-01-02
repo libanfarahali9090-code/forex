@@ -22,6 +22,7 @@ import Dashboard from '../features/dashboard';
 import JournalPage from '../features/journal/JournalPage';
 import TradeFormPage from '../features/journal/TradeForm';
 import TradePage from '../features/journal/TradePage';
+import ReviewPage from '../features/journal/ReviewPage';
 import BookFormPage from '../features/library/BookForm';
 import BookPage from '../features/library/BookPage';
 import LibraryPage from '../features/library/LibraryPage';
@@ -81,6 +82,7 @@ export default function App() {
         <Route path="journal/new" element={<TradeFormPage />} />
         <Route path="journal/:id" element={<TradePage />} />
         <Route path="journal/:id/edit" element={<TradeFormPage />} />
+        <Route path="today" element={<ReviewPage />} />
         <Route path="backtest" element={<LabPage />} />
         <Route path="backtest/new" element={<ProjectFormPage />} />
         <Route path="backtest/propfirms" element={<PropFirmsPage />} />

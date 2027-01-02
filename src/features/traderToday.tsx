@@ -57,8 +57,8 @@ export default function Today() {
 
   return (
     <section aria-label="Today" className="grid grid-cols-3 gap-2 sm:gap-4">
-      <Tile to={`/journal?from=${today}&to=${today}`} word="Today" value={data ? signed(netR) : '…'} color={tone(netR)}
-        label={`Today: ${signed(netR)} from ${total} ${total === 1 ? 'record' : 'records'}. Open them in the journal`}
+      <Tile to="/today" word="Analyse" value={data ? signed(netR) : '…'} color={tone(netR)}
+        label={`Today: ${signed(netR)} from ${total} ${total === 1 ? 'record' : 'records'}. Analyse today's trade`}
         icon={up ? TrendingUp : down ? TrendingDown : Minus}
         tint={up ? 'bg-success/15 text-success ring-success/10' : down ? 'bg-danger/15 text-danger ring-danger/10' : 'bg-info/15 text-info ring-info/10'} />
       <Tile to={open === 1 && data ? `/journal/${data.open[0].id}/edit` : open ? '/journal?result=open' : '/journal'}

@@ -1,4 +1,4 @@
-import { Calculator, ChevronLeft, ChevronRight, Menu, Search, Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, Plus, Settings, Trophy, User, Users } from 'lucide-react';
+import { Calculator, ChevronLeft, ChevronRight, Menu, Search, Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, Plus, ScanSearch, Settings, Trophy, User, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
@@ -14,6 +14,7 @@ const workspace: Item[] = [
   { to: '/journal', label: 'Journal', icon: NotebookPen, tone: 'bg-info/15 text-info' },
   { to: '/backtest', label: 'Backtesting', icon: FlaskConical, tone: 'bg-warn/15 text-warn' },
 ];
+const review: Item = { to: '/today', label: "Today's trade", icon: ScanSearch, tone: 'bg-success/15 text-success' };
 const live: Item = { to: '/live', label: 'Live prop firm', icon: Trophy, tone: 'bg-warn/15 text-warn' };
 const calculator: Item = { to: '/calculator', label: 'Calculator', icon: Calculator, tone: 'bg-accent/15 text-accent' };
 const account: Item[] = [
@@ -123,7 +124,7 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
   const term = query.trim().toLowerCase();
   const match = (items: Item[]) => items.filter((i) => i.label.toLowerCase().includes(term));
   const groups = [
-    { title: 'Trading', items: match([...workspace, live, calculator]) },
+    { title: 'Trading', items: match([...workspace, review, live, calculator]) },
     { title: 'Research', items: match(research) },
     { title: 'Progress', items: match(progress) },
     { title: 'Admin', items: profile?.role === 'admin' ? match(admin) : [] },
@@ -234,7 +235,7 @@ function Brand() {
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
   const { pathname } = useLocation();
   const tab = 'flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem]';
-  const inMore = [calculator, ...research, ...progress, ...account, ...admin].some((i) => pathname.startsWith(i.to));
+  const inMore = [review, calculator, ...research, ...progress, ...account, ...admin].some((i) => pathname.startsWith(i.to));
   const link = ({ to, label: text, icon: Icon }: (typeof workspace)[number]) => (
     <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `${tab} ${isActive ? 'font-medium text-accent' : 'text-muted'}`}>
       <Icon className="size-5" aria-hidden />

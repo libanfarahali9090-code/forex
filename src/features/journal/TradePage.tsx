@@ -87,6 +87,7 @@ export default function TradePage() {
       <Link to="/journal" className="mb-2 inline-block py-2 text-sm text-accent tap">Back to journal</Link>
       <PageHeader title={`${trade.instrument} ${trade.direction}${trade.archived_at ? ' (archived)' : ''}`} action={
         <div className="flex flex-wrap gap-2">
+          <Link to={`/today?trade=${trade.id}`} className="inline-flex h-11 items-center rounded-md bg-accent-btn px-4 text-sm font-medium text-on-accent md:h-9">Analyse</Link>
           <Link to="edit" className="inline-flex h-11 items-center rounded-md border border-line px-4 text-sm font-medium md:h-9">Edit</Link>
           <Button variant="secondary" busy={busy && !confirming} onClick={toggleArchive}>{trade.archived_at ? 'Restore' : 'Archive'}</Button>
           <Button variant="danger" onClick={() => setConfirming(true)}>Delete</Button>
@@ -106,6 +107,9 @@ export default function TradePage() {
           </dl>
           <p className="mt-4 text-xs text-muted">Created {formatDateTime(trade.created_at)}</p>
         </Card>
+        {([['Before', trade.before_analysis], ['After', trade.after_analysis]] as const).map(([title, value]) => value && (
+          <Card key={title} title={title}><p className="text-sm break-words whitespace-pre-wrap">{value}</p></Card>
+        ))}
         <Card title="Notes">
           <p className="text-sm break-words whitespace-pre-wrap">{trade.notes || <span className="text-muted">No notes.</span>}</p>
         </Card>
