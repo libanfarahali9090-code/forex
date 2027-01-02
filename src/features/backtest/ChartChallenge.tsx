@@ -108,7 +108,7 @@ export function ChallengePanel({ challenge: c }: { challenge: Challenge }) {
           </dl>
         </div>
       )}
-      <Link to="/backtest/propfirms" target="_blank" className="py-1 text-xs font-medium text-accent">Change the rules</Link>
+      <Link to="/backtest/propfirms" target="_blank" className="py-1 text-xs font-medium text-accent">See the rules</Link>
       </div>
     </details>
   );

@@ -5,8 +5,7 @@ import { TextArea } from '../../components/research';
 import { Button, Card, ErrorNote, Input, PageHeader, Spinner, useToast } from '../../components/ui';
 import { TEMPLATES, type Rules } from '../../lib/propfirm';
 import { supabase } from '../../lib/supabase';
-import { useAuth } from '../auth';
-import { PROP_SETUP, useFirms, type Firm } from './prop';
+import { PROP_SETUP, useFirms, usePropOwner, type Firm } from './prop';
 
 const size = (n: number) => `$${Number(n).toLocaleString('en-US')}`;
 const DRAWDOWNS: [Rules['drawdown'], string][] = [['static', 'Fixed'], ['day', 'Trails daily'], ['trade', 'Trails trades']];
@@ -22,7 +21,7 @@ function Limit({ label, value, tone = '' }: { label: string; value: string; tone
 }
 
 export default function PropFirmsPage() {
-  const owner = useAuth().profile!.id;
+  const { owner, admin } = usePropOwner();
   const toast = useToast();
   const navigate = useNavigate();
   const { firms, missing, reload } = useFirms(owner);
@@ -52,7 +51,7 @@ export default function PropFirmsPage() {
     setError('');
     const saved = draft.id
       ? await supabase.from('prop_firms').update(rules).eq('id', draft.id).select('id').single()
-      : await supabase.from('prop_firms').insert(rules).select('id').single();
+      : await supabase.from('prop_firms').insert({ ...rules, owner_id: owner }).select('id').single();
     setBusy(false);
     if (saved.error) return setError('Could not save. Check that every number is in range.');
     toast('Rules saved');
@@ -102,8 +101,10 @@ export default function PropFirmsPage() {
                     <h2 className="truncate text-sm font-semibold">{f.name}</h2>
                     <p className="text-xs text-muted tabular-nums">{size(f.account_size)}</p>
                   </div>
+                  {admin && <>
                   <button type="button" className={`${iconButton} text-accent`} aria-label={`Edit ${f.name}`} onClick={() => open(f, f.id)}><Pencil className="size-4" aria-hidden /></button>
                   <button type="button" className={`${iconButton} text-danger`} aria-label={`Delete ${f.name}`} onClick={() => remove(f)}><Trash2 className="size-4" aria-hidden /></button>
+                  </>}
                 </div>
                 <dl className="mt-3 grid grid-cols-3 gap-2">
                   <Limit label="Target" value={f.targets.length ? f.targets.map((t) => `${Number(t)}%`).join(' · ') : 'Funded'} tone="text-success" />

@@ -1,12 +1,22 @@
 import { ChartLine, Settings2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Card, ErrorNote, Select, Spinner } from '../../components/ui';
 import { headline, simulate, type Outcome, type Phase, type Rules, type Trade } from '../../lib/propfirm';
 import { formatDate, supabase } from '../../lib/supabase';
+import { useAuth } from '../auth';
 
 export type Firm = Rules & { id: string };
 export const PROP_SETUP = 'Prop firm rules need the latest database update (20261231000006_propfirm.sql).';
+
+/** Whose rules and accounts are on screen. Only an administrator may change them, or open a trader's (?trader=). */
+export function usePropOwner() {
+  const profile = useAuth().profile!;
+  const [params] = useSearchParams();
+  const admin = profile.role === 'admin';
+  const trader = admin ? params.get('trader') : null;
+  return { owner: trader ?? profile.id, admin, other: Boolean(trader && trader !== profile.id), suffix: trader ? `?trader=${trader}` : '' };
+}
 
 export function useFirms(owner: string) {
   const [firms, setFirms] = useState<Firm[]>();
@@ -67,6 +77,7 @@ function PhaseBlock({ phase, rules }: { phase: Phase; rules: Rules }) {
 export function ChallengeCard({ owner, projectId, firmId, rows, onChange }: {
   owner: string; projectId: string; firmId: string | null; rows: Trade[]; onChange: (id: string) => void;
 }) {
+  const admin = useAuth().profile!.role === 'admin';
   const { firms, missing } = useFirms(owner);
   const [error, setError] = useState('');
   const firm = firms?.find((f) => f.id === firmId);
@@ -90,7 +101,7 @@ export function ChallengeCard({ owner, projectId, firmId, rows, onChange }: {
               </Select>
             </div>
             <Link to="/backtest/propfirms" className="inline-flex h-11 items-center gap-2 rounded-md border border-line px-3 text-sm font-medium md:h-9">
-              <Settings2 className="size-4" aria-hidden />{firms.length ? 'Edit rules' : 'Add prop firm rules'}
+              <Settings2 className="size-4" aria-hidden />{!firms.length ? 'Add prop firm rules' : admin ? 'Edit rules' : 'Prop firm rules'}
             </Link>
             <Link to={`/chart?project=${projectId}`} className="inline-flex h-11 items-center gap-2 rounded-md bg-accent-btn px-3 text-sm font-medium text-on-accent md:h-9">
               <ChartLine className="size-4" aria-hidden />Backtest on chart

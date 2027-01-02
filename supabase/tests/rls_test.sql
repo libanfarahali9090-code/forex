@@ -139,10 +139,15 @@ set request.jwt.claim.sub = :'cal';
 select t.check((select count(*) = 0 from public.prop_firms), 'a trader cannot read another trader''s rules');
 set request.jwt.claim.sub = :'admin';
 select t.check((select count(*) = 1 from public.prop_firms), 'admin can read rules');
-update public.prop_firms set name = 'changed';
-delete from public.prop_firms;
 set request.jwt.claim.sub = :'bea';
-select t.check((select name = 'Bea rules' from public.prop_firms), 'admin cannot change or delete rules');
+select t.denied($$update public.prop_firms set max_loss_pct = 100$$, 'a trader cannot change rules');
+select t.denied($$delete from public.prop_firms$$, 'a trader cannot delete rules');
+set request.jwt.claim.sub = :'cal';
+select t.denied($$update public.prop_firms set max_loss_pct = 100$$, 'nor another trader');
+set request.jwt.claim.sub = :'admin';
+update public.prop_firms set name = 'changed';
+set request.jwt.claim.sub = :'bea';
+select t.check((select name = 'changed' from public.prop_firms), 'admin can change rules');
 
 -- Live accounts: tied to the owner's own rules, and deleting one keeps its trades.
 set request.jwt.claim.sub = :'cal';
@@ -155,7 +160,14 @@ insert into public.trades (trade_date, instrument, direction, timeframe, account
 set request.jwt.claim.sub = :'cal';
 select t.check((select count(*) = 0 from public.trading_accounts), 'a trader cannot read another trader''s account');
 set request.jwt.claim.sub = :'bea';
+select t.denied($$update public.trading_accounts set name = 'x'$$, 'a trader cannot change a live account');
+select t.denied($$delete from public.trading_accounts$$, 'a trader cannot delete a live account');
+set request.jwt.claim.sub = :'admin';
+update public.trading_accounts set name = 'renamed' where id = '00000000-0000-0000-0000-0000000000f2';
+select t.check((select name = 'renamed' from public.trading_accounts), 'admin can change a live account');
 delete from public.trading_accounts where id = '00000000-0000-0000-0000-0000000000f2';
+set request.jwt.claim.sub = :'bea';
+select t.check((select count(*) = 0 from public.trading_accounts), 'admin can delete a live account');
 select t.check((select count(*) = 1 from public.trades where profit = -50 and account_id is null), 'deleting an account keeps its trades');
 
 reset role;

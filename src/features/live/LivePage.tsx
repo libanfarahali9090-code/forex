@@ -6,7 +6,7 @@ import { counts, gainOf, room, simulate, type Outcome } from '../../lib/propfirm
 import { todayIn } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
-import { useFirms, VerdictChip, type Firm } from '../backtest/prop';
+import { useFirms, usePropOwner, VerdictChip, type Firm } from '../backtest/prop';
 import { RESULTS, type Trade } from '../journal/data';
 
 const SETUP = 'Live accounts need the latest database update (20270102000009_live_prop_accounts.sql).';
@@ -16,6 +16,7 @@ const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString
 const linkButton = 'inline-flex h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium md:h-9';
 
 function NewAccount({ firms, onAdded }: { firms: Firm[]; onAdded: (id: string) => void }) {
+  const { owner, admin, suffix } = usePropOwner();
   const [name, setName] = useState('');
   const [firm, setFirm] = useState(firms[0]?.id ?? '');
   const [busy, setBusy] = useState(false);
@@ -25,7 +26,7 @@ function NewAccount({ firms, onAdded }: { firms: Firm[]; onAdded: (id: string) =
     e.preventDefault();
     if (!name.trim()) return setError('Give the account a name.');
     setBusy(true);
-    const { data, error } = await supabase.from('trading_accounts').insert({ name: name.trim(), prop_firm_id: firm }).select('id').single();
+    const { data, error } = await supabase.from('trading_accounts').insert({ name: name.trim(), prop_firm_id: firm, owner_id: owner }).select('id').single();
     setBusy(false);
     if (error) return setError('Could not add the account.');
     onAdded(data.id as string);
@@ -35,7 +36,7 @@ function NewAccount({ firms, onAdded }: { firms: Firm[]; onAdded: (id: string) =
     return (
       <div className="grid justify-items-start gap-3">
         <p className="text-sm text-muted">First add your firm's rules.</p>
-        <Link to="/backtest/propfirms" className={`${linkButton} bg-accent-btn text-on-accent`}>Add prop firm rules</Link>
+        <Link to={`/backtest/propfirms${suffix}`} className={`${linkButton} bg-accent-btn text-on-accent`}>Add prop firm rules</Link>
       </div>
     );
   }
@@ -50,7 +51,7 @@ function NewAccount({ firms, onAdded }: { firms: Firm[]; onAdded: (id: string) =
       </div>
       <ErrorNote>{error}</ErrorNote>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link to="/backtest/propfirms" className="inline-flex min-h-11 items-center text-sm font-medium text-accent">Edit rules</Link>
+        <Link to={`/backtest/propfirms${suffix}`} className="inline-flex min-h-11 items-center text-sm font-medium text-accent">{admin ? 'Edit rules' : 'Prop firm rules'}</Link>
         <Button type="submit" busy={busy}>Add account</Button>
       </div>
     </form>
@@ -111,17 +112,23 @@ function Steps({ firm, outcome }: { firm: Firm; outcome: Outcome }) {
   );
 }
 
+function Row({ to, children }: { to: string | null; children: ReactNode }) {
+  const look = 'flex min-h-12 items-center gap-3 py-2 text-sm';
+  return to ? <Link to={to} className={look}>{children}</Link> : <div className={look}>{children}</div>;
+}
+
 function AccountView({ account, firms, onChange }: { account: Account; firms: Firm[]; onChange: () => void }) {
   const profile = useAuth().profile!;
+  const { owner, admin, other, suffix } = usePropOwner();
   const [trades, setTrades] = useState<Trade[]>();
   const [error, setError] = useState('');
   const firm = firms.find((f) => f.id === account.prop_firm_id);
 
   useEffect(() => {
-    void supabase.from('trades').select('*').eq('owner_id', profile.id).eq('account_id', account.id).is('archived_at', null)
+    void supabase.from('trades').select('*').eq('owner_id', owner).eq('account_id', account.id).is('archived_at', null)
       .order('trade_date', { ascending: false }).order('created_at', { ascending: false }).limit(1000)
       .then(({ data, error }) => { if (error) setError('Could not load the trades.'); setTrades((data as Trade[] | null) ?? []); });
-  }, [account.id, profile.id]);
+  }, [account.id, owner]);
 
   const outcome = useMemo(() => (firm && trades ? simulate(firm, trades) : null), [firm, trades]);
   const left = firm && outcome ? room(firm, outcome, todayIn(profile.timezone)) : null;
@@ -184,9 +191,11 @@ function AccountView({ account, firms, onChange }: { account: Account; firms: Fi
           </div>
         )}
         {skipped > 0 && <p className="mt-3 text-sm text-warn">{skipped} closed {skipped === 1 ? 'trade has' : 'trades have'} no money amount, so not counted.</p>}
-        <Link to={`/journal/new?account=${account.id}`} className={`${linkButton} mt-4 w-full bg-accent-btn text-on-accent`}>
-          <Plus className="size-4" aria-hidden />Add trade
-        </Link>
+        {!other && (
+          <Link to={`/journal/new?account=${account.id}`} className={`${linkButton} mt-4 w-full bg-accent-btn text-on-accent`}>
+            <Plus className="size-4" aria-hidden />Add trade
+          </Link>
+        )}
       </Card>
 
       {firm && left && phase && (
@@ -217,14 +226,14 @@ function AccountView({ account, firms, onChange }: { account: Account; firms: Fi
               const gain = firm && counts(t) ? gainOf(t, risk) : t.profit ?? null;
               return (
                 <li key={t.id}>
-                  <Link to={`/journal/${t.id}`} className="flex min-h-12 items-center gap-3 py-2 text-sm">
+                  <Row to={other ? null : `/journal/${t.id}`}>
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{t.instrument} <span className={t.direction === 'buy' ? 'text-success' : 'text-danger'}>{t.direction.toUpperCase()}</span></span>
                       <span className="block text-xs text-muted">{formatDate(t.trade_date)} · {RESULTS[t.result]}</span>
                     </span>
                     {gain !== null && <span className={`font-semibold tabular-nums ${gain < 0 ? 'text-danger' : gain > 0 ? 'text-success' : ''}`}>{gain > 0 ? '+' : ''}{money(Number(gain))}</span>}
-                    <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />
-                  </Link>
+                    {!other && <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden />}
+                  </Row>
                 </li>
               );
             })}
@@ -232,42 +241,46 @@ function AccountView({ account, firms, onChange }: { account: Account; firms: Fi
         )}
       </Card>
 
-      <details className="rounded-xl border border-line bg-card p-4 shadow-card">
+      {admin && <details className="rounded-xl border border-line bg-card p-4 shadow-card">
         <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden"><Settings2 className="size-4 text-muted" aria-hidden />Settings</summary>
         <div className="mt-4 grid gap-3 sm:max-w-sm">
           <Select label="Rules" value={firm?.id ?? ''} onChange={(e) => update({ prop_firm_id: e.target.value || null })}>
             {!firm && <option value="">Choose rules</option>}
             {firms.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           </Select>
-          <Link to="/backtest/propfirms" className="inline-flex min-h-11 items-center text-sm font-medium text-accent">Edit rules</Link>
+          <Link to={`/backtest/propfirms${suffix}`} className="inline-flex min-h-11 items-center text-sm font-medium text-accent">Edit rules</Link>
           <Button variant="danger" onClick={remove}>Delete account</Button>
         </div>
-      </details>
+      </details>}
     </>
   );
 }
 
 export default function LivePage() {
-  const profile = useAuth().profile!;
-  const { firms, missing } = useFirms(profile.id);
+  const { owner, other } = usePropOwner();
+  const { firms, missing } = useFirms(owner);
+  const [name, setName] = useState('');
+  useEffect(() => {
+    if (other) void supabase.from('profiles').select('full_name').eq('id', owner).maybeSingle().then(({ data }) => setName(data?.full_name ?? ''));
+  }, [other, owner]);
   const [accounts, setAccounts] = useState<Account[]>();
   const [failed, setFailed] = useState(false);
   const [adding, setAdding] = useState(false);
   const [params, setParams] = useSearchParams();
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('trading_accounts').select('id, name, prop_firm_id').eq('owner_id', profile.id).order('created_at');
+    const { data, error } = await supabase.from('trading_accounts').select('id, name, prop_firm_id').eq('owner_id', owner).order('created_at');
     setFailed(Boolean(error));
     setAccounts((data as Account[] | null) ?? []);
-  }, [profile.id]);
+  }, [owner]);
   useEffect(() => { void load(); }, [load]);
 
   const current = accounts?.find((a) => a.id === params.get('account')) ?? accounts?.[0];
-  const open = (id: string) => setParams({ account: id }, { replace: true });
+  const open = (id: string) => setParams((old) => { old.set('account', id); return old; }, { replace: true });
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:max-w-4xl">
-      <PageHeader title="Live prop firm" />
+      <PageHeader title={other ? `Live prop firm: ${name}` : 'Live prop firm'} />
       {failed || missing ? <Empty>{SETUP}</Empty> : !accounts || !firms ? <Spinner /> : (
         <>
           {current && (
@@ -285,7 +298,7 @@ export default function LivePage() {
             </div>
           )}
           {!current || adding ? (
-            <Card title="Add your live account">
+            <Card title={other ? 'Add a live account' : 'Add your live account'}>
               <NewAccount firms={firms} onAdded={(id) => { setAdding(false); open(id); void load(); }} />
             </Card>
           ) : <AccountView key={current.id} account={current} firms={firms} onChange={load} />}

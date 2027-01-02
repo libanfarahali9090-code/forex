@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Badge, Button, Card, Empty, ErrorNote, Input, Modal, PageHeader, Select, Spinner, useToast } from '../components/ui';
 import { formatDate, supabase, type Profile } from '../lib/supabase';
+import { Link } from 'react-router-dom';
 
 const PAGE = 10;
 
@@ -167,7 +168,8 @@ export default function TradersPage() {
                   <Badge status={t.status} />
                   <span className="text-xs text-muted">{formatDate(t.created_at)}</span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 md:flex">
+                <div className="grid grid-cols-3 gap-2 md:flex">
+                  <Link to={`/live?trader=${t.id}`} className="inline-flex h-11 items-center justify-center rounded-md border border-line bg-card px-3 text-sm font-medium whitespace-nowrap hover:bg-bg-2 md:h-9">Prop firm</Link>
                   <Button variant="secondary" onClick={() => setEditing(t)}>View / edit</Button>
                   <Button variant={t.status === 'active' ? 'danger' : 'secondary'} className="md:w-24" onClick={() => setConfirming(t)}>
                     {t.status === 'active' ? 'Suspend' : 'Activate'}
