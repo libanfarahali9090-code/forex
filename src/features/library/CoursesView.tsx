@@ -1,13 +1,15 @@
-import { ChevronDown, ExternalLink, FileText, Play } from 'lucide-react';
+import { ChevronDown, ExternalLink, FileText, GraduationCap, Play, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { primaryLink } from '../../components/research';
 import { Card, Empty, ErrorNote, Spinner } from '../../components/ui';
-import { groupCourses, youtubeId } from '../../lib/courses';
+import { groupCourses, youtubeId, type Lesson } from '../../lib/courses';
 import { useAuth } from '../auth';
 import { useLessons } from './lessons';
 
 export const thumbnail = (id: string) => `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+
+const cover = (lessons: Lesson[]) => lessons.map((l) => youtubeId(l.url)).find(Boolean);
 
 export default function CoursesView() {
   const admin = useAuth().profile!.role === 'admin';
@@ -17,15 +19,18 @@ export default function CoursesView() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
-      {admin && <Link to="/admin/content" className={`${primaryLink} justify-self-start`}>Add lesson</Link>}
+      {admin && <Link to="/admin/content" className={`${primaryLink} gap-2 justify-self-start`}><Plus className="size-4" aria-hidden />Add lesson</Link>}
       {data.lessons.length === 0 ? <Card><Empty>No courses yet.</Empty></Card> : groupCourses(data.lessons).map((group, index) => (
         <details key={group.course} open={index === 0} className="group rounded-2xl border border-line bg-card shadow-card">
-          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
-            <span className="min-w-0 text-sm font-semibold break-words">{group.course || 'Other links'}</span>
-            <span className="flex shrink-0 items-center gap-2 text-xs text-muted">
-              {group.lessons.length}
-              <ChevronDown className="size-4 group-open:rotate-180" aria-hidden />
+          <summary className="flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
+            <span aria-hidden className="grid aspect-video w-24 shrink-0 place-items-center overflow-hidden rounded-lg bg-accent/15 text-accent">
+              {cover(group.lessons) ? <img src={thumbnail(cover(group.lessons)!)} alt="" loading="lazy" className="size-full object-cover" /> : <GraduationCap className="size-6" />}
             </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold break-words">{group.course || 'Other links'}</span>
+              <span className="text-xs text-muted">{group.lessons.length} {group.lessons.length === 1 ? 'lesson' : 'lessons'}</span>
+            </span>
+            <ChevronDown className="size-4 shrink-0 text-muted group-open:rotate-180" aria-hidden />
           </summary>
           <ul className="grid gap-3 border-t border-line p-3 sm:grid-cols-2 lg:grid-cols-3">
             {group.lessons.map((l, i) => {
