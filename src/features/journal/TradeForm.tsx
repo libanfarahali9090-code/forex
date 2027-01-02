@@ -12,7 +12,7 @@ import {
   checkImage, INSTRUMENTS, MISTAKES, removeAttachments, saveScreenshot, TIMEFRAMES,
   type Attachment, type Kind, type Trade,
 } from './data';
-import { KINDS, ScreenshotFields } from './ScreenshotFields';
+import { JournalShots, type Shots } from './JournalShots';
 
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
@@ -70,8 +70,9 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
     notes: text(trade?.notes),
   });
   const [mistakes, setMistakes] = useState<string[]>(trade?.mistake_categories ?? []);
-  const [files, setFiles] = useState<Partial<Record<Kind, File>>>({});
-  const [removed, setRemoved] = useState<Kind[]>([]);
+  const [shots, setShots] = useState<Shots>({ before: [], after: [] });
+  // Saved pictures to delete, by id.
+  const [removed, setRemoved] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // Set once a new record exists, so a retry after a failed upload does not duplicate it.
@@ -106,48 +107,56 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
   const [reading, setReading] = useState('');
   const live = useRef(v);
   live.current = v;
-  const latest = useRef<Partial<Record<Kind, File>>>({});
-  useEffect(() => () => { stopReader(); }, []);
+  // The pictures on the form now, to notice which ones are new and which were removed.
+  const latest = useRef<Shots>({ before: [], after: [] });
+  useEffect(() => () => {
+    // Nothing more is read once the form is left.
+    latest.current = { before: [], after: [] };
+    void stopReader();
+  }, []);
   useEffect(() => {
     if (!trade) void warmReader().catch(() => {});
   }, [trade]);
   useEffect(() => {
-    for (const kind of KINDS) {
-      const file = files[kind];
-      if (file === latest.current[kind]) continue;
-      latest.current[kind] = file;
-      if (!file || checkImage(file)) continue;
-      void fill(kind, file);
+    const old = latest.current;
+    latest.current = shots;
+    for (const kind of ['before', 'after'] as const) {
+      const added = shots[kind].filter((f) => !old[kind].includes(f));
+      if (added.length) void fill(kind, added);
     }
-  }, [files]);
+  }, [shots]);
 
-  async function fill(kind: Kind, file: File) {
+  /** Reads the new pictures in turn until one shows a position box. */
+  async function fill(kind: Kind, added: File[]) {
     setReading('Reading prices from the image…');
-    try {
-      const now = live.current;
-      const pip = pipSize(now.instrument);
-      const read = await readChart(file, pip, now.direction as 'buy' | 'sell');
-      // A newer image was chosen while this one was being read.
-      if (latest.current[kind] !== file) return;
-      if (!read) return setReading('No price labels found in this picture. You can type the prices, or save without them.');
-      if (kind === 'before') {
-        // A saved trade keeps its prices. On a new one the latest picture wins, as on the chart.
-        if (trade) return setReading('This trade already has its prices, so they were not changed.');
-        setV((old) => ({
-          ...old, direction: read.direction, entry: read.entry.toFixed(5), stop: read.stop.toFixed(5),
-          target: read.target?.toFixed(5) ?? '', trade_date: read.date || old.trade_date,
-        }));
-        const dated = read.date ? ` Date: ${formatDate(read.date)}.` : ' No date was found in the picture, so check the date.';
-        return setReading(read.target === null
-          ? `Only the stop label could be read. Check BUY or SELL and the entry price.${dated}`
-          : `Filled the prices. Please check them.${dated}`);
+    for (const file of added) {
+      if (!latest.current[kind].includes(file)) continue;
+      try {
+        const now = live.current;
+        const pip = pipSize(now.instrument);
+        const read = await readChart(file, pip, now.direction as 'buy' | 'sell');
+        // Removed or replaced while it was being read.
+        if (!latest.current[kind].includes(file)) continue;
+        if (!read) { setReading('No price labels found in this picture. You can type the prices, or save without them.'); continue; }
+        if (kind === 'before') {
+          // A saved trade keeps its prices. On a new one the latest picture wins, as on the chart.
+          if (trade) return setReading('This trade already has its prices, so they were not changed.');
+          setV((old) => ({
+            ...old, direction: read.direction, entry: read.entry.toFixed(5), stop: read.stop.toFixed(5),
+            target: read.target?.toFixed(5) ?? '', trade_date: read.date || old.trade_date,
+          }));
+          const dated = read.date ? ` Date: ${formatDate(read.date)}.` : ' No date was found in the picture, so check the date.';
+          return setReading(read.target === null
+            ? `Only the stop label could be read. Check BUY or SELL and the entry price.${dated}`
+            : `Filled the prices. Please check them.${dated}`);
+        }
+        const exit = read.exit?.toFixed(5);
+        if (!exit) return setReading('No exit price found in the after image. Type it instead.');
+        setV((old) => (old.exit || (old.entry && Math.abs(Number(old.entry) - read.entry) > pip) ? old : { ...old, exit }));
+        return setReading('Exit price read from the after image. Please check it.');
+      } catch {
+        if (latest.current[kind].includes(file)) setReading('Could not read the image. Type the prices instead.');
       }
-      const exit = read.exit?.toFixed(5);
-      if (!exit) return setReading('No exit price found in the after image. Type it instead.');
-      setV((old) => (old.exit || (old.entry && Math.abs(Number(old.entry) - read.entry) > pip) ? old : { ...old, exit }));
-      setReading('Exit price read from the after image. Please check it.');
-    } catch {
-      if (latest.current[kind] === file) setReading('Could not read the image. Type the prices instead.');
     }
   }
 
@@ -156,7 +165,7 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
     const r = num(v.r) ?? (v.result === 'open' ? null : suggested);
     const problem = checkTrade({
       direction: v.direction as 'buy' | 'sell', entry: num(v.entry), stop: num(v.stop), target: num(v.target), result: v.result, r,
-    }) || Object.values(files).filter(Boolean).map(checkImage).find(Boolean);
+    }) || [...shots.before, ...shots.after].map(checkImage).find(Boolean);
     if (problem) return setError(problem);
 
     setBusy(true);
@@ -198,10 +207,13 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
     const id = saved.data.id as string;
     setSavedId(id);
     try {
-      for (const kind of KINDS) {
-        const file = files[kind];
-        if (file) await saveScreenshot(profile.id, id, kind, file);
-        else if (removed.includes(kind)) await removeAttachments(existing.filter((a) => a.kind === kind));
+      await removeAttachments(existing.filter((a) => removed.includes(a.id)));
+      for (const kind of ['before', 'after'] as const) {
+        for (const file of shots[kind]) {
+          await saveScreenshot(profile.id, id, kind, file);
+          // Dropped once uploaded, so that pressing Save again does not add it twice.
+          setShots((old) => ({ ...old, [kind]: old[kind].filter((f) => f !== file) }));
+        }
       }
     } catch {
       setBusy(false);
@@ -249,7 +261,7 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
         </Card>
       )}
 
-      <ScreenshotFields has={(kind) => existing.some((a) => a.kind === kind)} files={files} setFiles={setFiles}
+      <JournalShots existing={existing} shots={shots} setShots={setShots}
         removed={removed} setRemoved={setRemoved} setError={setError} />
       <p role="status" className={`text-sm ${reading ? 'font-medium text-accent' : 'text-muted'}`}>
         {reading || 'Tip: a screenshot showing the position box fills the prices for you.'}

@@ -5,7 +5,7 @@ import { checkImage, type Kind } from './data';
 
 export const KINDS: Kind[] = ['before', 'after'];
 
-function Preview({ file, alt }: { file: File; alt: string }) {
+export function Preview({ file, alt }: { file: File; alt: string }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
     const next = URL.createObjectURL(file);

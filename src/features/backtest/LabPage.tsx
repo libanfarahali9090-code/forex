@@ -1,4 +1,4 @@
-import { Plus, ShieldCheck } from 'lucide-react';
+import { ChartLine, Plus, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Button, Card, Empty, ErrorNote, Select, Spinner } from '../../components/ui';
@@ -114,6 +114,7 @@ export default function LabPage() {
         <p className="text-sm text-muted">Historical simulation, kept separate from your trading journal.</p>
       </div>
       <div className="flex flex-wrap gap-2">
+        <Link to="/chart" className={`${plainLink} gap-2`}><ChartLine className="size-4" aria-hidden />Chart</Link>
         {account === 'prop' && <Link to="/backtest/propfirms" className={`${plainLink} gap-2`}><ShieldCheck className="size-4" aria-hidden />Prop firm rules</Link>}
         <Link to={account === 'prop' ? '/backtest/new?account=prop' : '/backtest/new'} className={`${primaryLink} gap-2`}><Plus className="size-4" aria-hidden />New project</Link>
       </div>
