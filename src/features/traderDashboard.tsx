@@ -12,6 +12,7 @@ import { signed } from '../components/tradeViews';
 import { tone } from './records';
 import type { Trade } from './journal/data';
 import TradingDays from './traderDays';
+import Today from './traderToday';
 import { ResultText } from './journal/JournalPage';
 
 const RChart = lazy(() => import('./RChart'));
@@ -153,6 +154,7 @@ export default function TraderDashboard() {
         { to: '/journal/new', label: 'New record', icon: <Plus className="size-4" aria-hidden /> },
         { to: '/chart', label: 'Open chart', icon: <ChartLine className="size-4" aria-hidden /> },
       ]} />
+      <Today />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
       <section aria-label="Results" className="flex min-w-0 flex-col overflow-hidden rounded-xl xl:col-span-2 border border-line bg-card shadow-card">
         <div className="grid gap-2 border-b border-line p-2">
