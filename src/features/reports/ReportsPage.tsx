@@ -17,6 +17,8 @@ type Group = 'strategy' | 'instrument' | 'weekday' | 'direction' | 'month' | 'tr
 const GROUPS: [Group, string][] = [['strategy', 'Strategy'], ['instrument', 'Pair'], ['weekday', 'Weekday'], ['direction', 'Buy or sell'], ['month', 'Monthly']];
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const monthName = (key: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}-01`));
+const TABS: Record<Source, string> = { overview: 'Overview', journal: 'Journal', personal: 'Personal', prop: 'Prop firm' };
+const SPAN_NAMES: Partial<Record<Span, string>> = { all: 'All time', custom: 'Custom dates' };
 const chip = (on: boolean) => `h-10 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap md:h-8 ${on ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`;
 type Source = 'overview' | 'journal' | 'personal' | 'prop';
 const SOURCES: [Source, string, string][] = [
@@ -146,33 +148,32 @@ export default function ReportsPage() {
 
   return (
     <>
-      <PageHeader title="Performance Reports" action={(
+      <PageHeader title="Reports" action={(
         <div className="flex gap-2 print:hidden">
-          <Button variant="secondary" disabled={!exportable} onClick={exportCsv}><Download className="size-4" aria-hidden />CSV</Button>
-          <Button variant="secondary" disabled={!exportable} onClick={() => window.print()}><Printer className="size-4" aria-hidden />PDF</Button>
+          <Button variant="secondary" aria-label="Download CSV" disabled={!exportable} onClick={exportCsv}><Download className="size-4" aria-hidden />CSV</Button>
+          <Button variant="secondary" aria-label="Save as PDF" disabled={!exportable} onClick={() => window.print()}><Printer className="size-4" aria-hidden />PDF</Button>
         </div>
       )} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-        <section aria-label="Report filters" className="grid gap-3 rounded-xl border border-line bg-card p-3 shadow-card print:hidden">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-bg p-1 sm:w-[34rem] sm:grid-cols-4" role="group" aria-label="Records">
-              {SOURCES.map(([value, text]) => (
-                <button key={value} type="button" aria-pressed={source === value} onClick={() => setSource(value)} className={chip(source === value)}>{text}</button>
-              ))}
-            </div>
-            {admin && (
-              <div className="w-full sm:w-60">
-                <Select label="Trader" value={who} onChange={(e) => setWho(e.target.value)}>
-                  <option value="">All traders combined</option>
-                  {people.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}
-                </Select>
-              </div>
-            )}
-          </div>
-          <div className="grid grid-cols-4 gap-1 rounded-xl bg-bg p-1 sm:grid-cols-7" role="group" aria-label="Report period">
-            {SPANS.map(([value, text]) => (
-              <button key={value} type="button" aria-pressed={span === value} onClick={() => setSpan(value)} className={chip(span === value)}>{text}</button>
+        <section aria-label="Report filters" className="grid gap-3 print:hidden">
+          <div className="grid grid-cols-4 border-b border-line sm:flex sm:gap-6" role="group" aria-label="Records">
+            {SOURCES.map(([value]) => (
+              <button key={value} type="button" aria-pressed={source === value} onClick={() => setSource(value)}
+                className={`-mb-px h-11 border-b-2 px-1 text-sm font-semibold whitespace-nowrap ${source === value ? 'border-accent text-accent' : 'border-transparent text-muted hover:text-text'}`}>
+                {TABS[value]}
+              </button>
             ))}
+          </div>
+          <div className={`grid gap-3 sm:max-w-md ${admin ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            <Select label="Period" value={span} onChange={(e) => setSpan(e.target.value as Span)}>
+              {SPANS.map(([value, text]) => <option key={value} value={value}>{SPAN_NAMES[value] ?? text}</option>)}
+            </Select>
+            {admin && (
+              <Select label="Trader" value={who} onChange={(e) => setWho(e.target.value)}>
+                <option value="">All traders</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.full_name || p.email}</option>)}
+              </Select>
+            )}
           </div>
           {steps && (
             <div className="flex items-center gap-2">
@@ -188,7 +189,8 @@ export default function ReportsPage() {
             </div>
           )}
         </section>
-        <p className="text-sm text-muted">{title} · {subject} · {range}. Demo and historical records only.</p>
+        {/* On screen the tabs and lists already say this; paper needs it written. */}
+        <p className="hidden text-xs text-muted print:block">{title} · {subject} · {range}. Demo and historical records only.</p>
         <ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote>
         {source === 'overview' ? !invalid && (
           <Overview owner={who} from={from} to={to} name={name} onOpen={setSource} onCsv={setOverviewCsv} />
