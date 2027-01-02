@@ -1,4 +1,4 @@
-import { Calculator, ChevronLeft, ChevronRight, Menu, Search, Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, Plus, ScanSearch, Settings, Trophy, User, Users } from 'lucide-react';
+import { Calculator, ChevronLeft, ChevronRight, Menu, Activity, BookHeart, BookOpen, ChartColumn, FolderCog, SlidersHorizontal, Target, ChartCandlestick, ChevronDown, Ellipsis, FlaskConical, LayoutDashboard, LogOut, Newspaper, NotebookPen, Plus, ScanSearch, Settings, Trophy, Users } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
@@ -15,23 +15,20 @@ const workspace: Item[] = [
   { to: '/journal', label: 'Journal', icon: NotebookPen, tone: 'bg-info/15 text-info' },
   { to: '/backtest', label: 'Backtesting', icon: FlaskConical, tone: 'bg-warn/15 text-warn' },
 ];
-const review: Item = { to: '/today', label: "Today's trade", icon: ScanSearch, tone: 'bg-success/15 text-success' };
 const live: Item = { to: '/live', label: 'Live prop firm', icon: Trophy, tone: 'bg-warn/15 text-warn' };
-const calculator: Item = { to: '/calculator', label: 'Calculator', icon: Calculator, tone: 'bg-accent/15 text-accent' };
-const account: Item[] = [
-  { to: '/profile', label: 'Profile', icon: User, tone: 'bg-info/15 text-info' },
-  { to: '/settings', label: 'Settings', icon: Settings, tone: 'bg-accent/15 text-accent' },
-];
-// The menu is grouped by what the trader is doing.
-const research: Item[] = [
+const reports: Item = { to: '/reports', label: 'Reports', icon: ChartColumn, tone: 'bg-accent/15 text-accent' };
+const tools: Item[] = [
+  { to: '/today', label: "Today's trade", icon: ScanSearch, tone: 'bg-success/15 text-success' },
   { to: '/news', label: 'News', icon: Newspaper, tone: 'bg-success/15 text-success' },
+  { to: '/calculator', label: 'Calculator', icon: Calculator, tone: 'bg-accent/15 text-accent' },
+];
+// Used less often, so they stay folded away until asked for. The profile is reached from the card at the bottom.
+const extra: Item[] = [
   { to: '/analysis', label: 'Analysis', icon: ChartCandlestick, tone: 'bg-info/15 text-info' },
   { to: '/library', label: 'Library', icon: BookOpen, tone: 'bg-warn/15 text-warn' },
-];
-const progress: Item[] = [
-  { to: '/reports', label: 'Reports', icon: ChartColumn, tone: 'bg-accent/15 text-accent' },
   { to: '/goals', label: 'Goals', icon: Target, tone: 'bg-success/15 text-success' },
   { to: '/personal', label: 'Personal journal', icon: BookHeart, tone: 'bg-danger/15 text-danger' },
+  { to: '/settings', label: 'Settings', icon: Settings, tone: 'bg-accent/15 text-accent' },
 ];
 const admin: Item[] = [
   { to: '/admin/traders', label: 'Traders', icon: Users, tone: 'bg-info/15 text-info' },
@@ -76,43 +73,32 @@ function Items({ items, rail, onNavigate, onTip }: { items: Item[]; rail: Rail; 
             ? <span aria-hidden className={`flex size-6 shrink-0 items-center justify-center rounded-full ${tone}`}><Icon className="size-3.5" /></span>
             : <span aria-hidden className="flex size-6 shrink-0 items-center justify-center"><Icon className="size-4.5" /></span>}
           <span className={`min-w-0 flex-1 truncate ${label[rail]}`}>{text}</span>
-          {tone && <ChevronRight className={`size-4 shrink-0 text-muted ${full[rail]}`} aria-hidden />}
         </>
       )}
     </NavLink>
   ));
 }
 
-function Section({ title, rail, children }: { title: string; rail: Rail; children: ReactNode }) {
+function Section({ title, rail, hideTitle, children }: { title: string; rail: Rail; hideTitle?: boolean; children: ReactNode }) {
   // The narrow menu has no room for the longer names, so a line separates its groups instead.
   return (
     <nav aria-label={title} className="grid shrink-0 gap-0.5 border-t border-line pt-3">
-      <p aria-hidden className={`px-1 pb-1 text-xs font-semibold tracking-wider text-muted uppercase ${full[rail]}`}>{title}</p>
+      {!hideTitle && <p aria-hidden className={`px-1 pb-1 text-xs font-semibold tracking-wider text-muted uppercase ${full[rail]}`}>{title}</p>}
       {children}
     </nav>
   );
 }
 
-/** The menu itself: brand, search, pages, theme and the signed-in user. */
-function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () => void; onSearch?: () => void }) {
+/** The menu itself: brand, pages, theme and the signed-in user. */
+function SideMenu({ rail, onNavigate }: { rail: Rail; onNavigate?: () => void }) {
   const { profile, signOut } = useAuth();
-  const [query, setQuery] = useState('');
   const [tip, setTip] = useState<Tip>();
-  const input = useRef<HTMLInputElement>(null);
-  const wantsFocus = useRef(false);
   const name = profile?.full_name || profile?.email || '';
   const { name: appName, logo } = useBrand();
-
-  useEffect(() => {
-    if (wantsFocus.current && input.current?.offsetParent) input.current.focus();
-    wantsFocus.current = false;
-    // A hidden search box must not leave the menu filtered.
-    if (!input.current?.offsetParent) setQuery('');
-    setTip(undefined);
-  }, [rail]);
-
   const { pathname } = useLocation();
-  useEffect(() => { setQuery(''); setTip(undefined); }, [pathname]);
+  const inExtra = extra.some((i) => pathname.startsWith(i.to));
+  const [open, setOpen] = useState(inExtra);
+  useEffect(() => { setTip(undefined); if (inExtra) setOpen(true); }, [pathname, inExtra, rail]);
 
   // Tooltips are only useful while the label is hidden.
   function onTip(text: string, el?: HTMLElement) {
@@ -121,16 +107,6 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
     const box = el.getBoundingClientRect();
     setTip({ text, top: box.top + box.height / 2, left: box.right + 16 });
   }
-
-  const term = query.trim().toLowerCase();
-  const match = (items: Item[]) => items.filter((i) => i.label.toLowerCase().includes(term));
-  const groups = [
-    { title: 'Trading', items: match([...workspace, review, live, calculator]) },
-    { title: 'Research', items: match(research) },
-    { title: 'Progress', items: match(progress) },
-    { title: 'Admin', items: profile?.role === 'admin' ? match(admin) : [] },
-    { title: 'Account', items: match(account) },
-  ].filter((g) => g.items.length);
 
   return (
     <>
@@ -141,20 +117,6 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
         <span className={`min-w-0 truncate text-sm font-bold tracking-wide ${label[rail]}`}>{appName}</span>
       </div>
 
-      <div className="shrink-0 px-3 pb-3">
-        <label className={`relative block ${rail === 'never' ? '' : rail === 'always' ? 'hidden' : 'hidden lg:block'}`}>
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted" aria-hidden />
-          <input ref={input} type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search menu..." aria-label="Search menu"
-            className="h-10 w-full rounded-xl border border-transparent bg-bg pr-3 pl-9 text-base placeholder:text-muted md:text-sm" />
-        </label>
-        {rail !== 'never' && (
-          <button type="button" aria-label="Search menu" onClick={() => { wantsFocus.current = true; onSearch?.(); }}
-            className={`mx-auto size-11 items-center justify-center rounded-xl bg-bg text-muted hover:text-text ${rail === 'always' ? 'flex' : 'flex lg:hidden'}`}>
-            <Search className="size-4.5" aria-hidden />
-          </button>
-        )}
-      </div>
-
       <div onScroll={() => setTip(undefined)} className="flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-3">
         <Link to="/journal/new" onClick={onNavigate} aria-label="New trade"
           onMouseEnter={(e) => onTip('New trade', e.currentTarget)} onMouseLeave={() => onTip('')}
@@ -162,13 +124,28 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
           <Plus className="size-4.5" aria-hidden />
           <span className={label[rail]}>New trade</span>
         </Link>
-        {groups.length === 0 && <p className="py-4 text-center text-sm text-muted">No pages found</p>}
-        {groups.map((g) => (
-          <Section key={g.title} title={g.title} rail={rail}>
-            <Items items={g.items} rail={rail} onNavigate={onNavigate} onTip={onTip} />
+        <Section title="Main" rail={rail} hideTitle>
+          <Items items={[...workspace, live, reports]} rail={rail} onNavigate={onNavigate} onTip={onTip} />
+        </Section>
+        <Section title="Tools" rail={rail}>
+          <Items items={tools} rail={rail} onNavigate={onNavigate} onTip={onTip} />
+        </Section>
+        <nav aria-label="More" className="grid shrink-0 gap-0.5 border-t border-line pt-3">
+          <button type="button" aria-expanded={open} onClick={() => { onTip(''); setOpen(!open); }}
+            onMouseEnter={(e) => onTip('More', e.currentTarget)} onMouseLeave={() => onTip('')}
+            className={`${row} ${centre[rail]} ${idle}`}>
+            <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-full bg-line/70 text-muted"><Ellipsis className="size-3.5" /></span>
+            <span className={`min-w-0 flex-1 truncate text-left ${label[rail]}`}>More</span>
+            <ChevronDown className={`size-4 shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''} ${full[rail]}`} aria-hidden />
+          </button>
+          {open && <Items items={extra} rail={rail} onNavigate={onNavigate} onTip={onTip} />}
+        </nav>
+        {profile?.role === 'admin' && (
+          <Section title="Admin" rail={rail}>
+            <Items items={admin} rail={rail} onNavigate={onNavigate} onTip={onTip} />
           </Section>
-        ))}
-        {!term && rail !== 'always' && <div className={`mt-auto shrink-0 ${rail === 'tablet' ? 'hidden lg:block' : ''}`}><Sessions /></div>}
+        )}
+        {rail !== 'always' && <div className={`mt-auto shrink-0 ${rail === 'tablet' ? 'hidden lg:block' : ''}`}><Sessions /></div>}
       </div>
 
       <div className="grid shrink-0 gap-3 border-t border-line p-3">
@@ -236,7 +213,7 @@ function Brand() {
 function TabBar({ more, onMore }: { more: boolean; onMore: () => void }) {
   const { pathname } = useLocation();
   const tab = 'flex h-16 flex-col items-center justify-center gap-1 text-[0.6875rem]';
-  const inMore = [review, calculator, ...research, ...progress, ...account, ...admin].some((i) => pathname.startsWith(i.to));
+  const inMore = [live, reports, ...tools, ...extra, ...admin, { to: '/profile' }].some((i) => pathname.startsWith(i.to));
   const link = ({ to, label: text, icon: Icon }: (typeof workspace)[number]) => (
     <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `${tab} ${isActive ? 'font-medium text-accent' : 'text-muted'}`}>
       <Icon className="size-5" aria-hidden />
@@ -288,13 +265,6 @@ export default function Layout() {
     };
   }, [expanded]);
 
-  // The search icon in the narrow menu opens the full menu first.
-  function openSearch() {
-    if (window.matchMedia('(min-width: 1024px)').matches) {
-      if (collapsed) toggle();
-    } else setExpanded(true);
-  }
-
   function toggle() {
     setCollapsed(!collapsed);
     try { localStorage.setItem('sidebar', collapsed ? 'open' : 'collapsed'); } catch { /* preference only */ }
@@ -319,7 +289,7 @@ export default function Layout() {
           <button type="button" onClick={toggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} className={`hidden lg:flex ${edge}`}>
             {collapsed ? <ChevronRight className="size-4" aria-hidden /> : <ChevronLeft className="size-4" aria-hidden />}
           </button>
-          <SideMenu rail={rail} onSearch={openSearch} />
+          <SideMenu rail={rail} />
         </div>
       </aside>
 
