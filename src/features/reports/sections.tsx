@@ -37,10 +37,9 @@ export function Projects({ account, owner, name }: { account: Account; owner: st
   const { lab, failed } = useLab(owner);
   const mine = lab?.projects.filter((p) => accountOf(p) === account) ?? [];
   return (
-    <Card title={account === 'prop' ? 'Prop firm challenges' : 'Personal account projects'}>
+    <Card title={account === 'prop' ? 'Prop firm' : 'Personal'}>
       {failed ? <ErrorNote>Could not load the projects.</ErrorNote> : !lab ? <Spinner /> : !mine.length ? <Empty>No projects yet.</Empty> : (
         <>
-          <p className="mb-3 text-xs text-muted">Counted from each project’s first record, whatever the period above.</p>
           <ul className="grid gap-2">
             {mine.map((p) => {
               const rows = lab.rows.filter((r) => r.project_id === p.id);
@@ -53,11 +52,11 @@ export function Projects({ account, owner, name }: { account: Account; owner: st
                     <div className="min-w-0">
                       {p.owner_id === me ? <Link to={`/backtest/${p.id}`} className="tap block truncate font-semibold text-accent">{p.name}</Link>
                         : <span className="block truncate font-semibold">{p.name}</span>}
-                      <p className="text-xs text-muted">{owner ? '' : `${name(p.owner_id)} · `}{p.instrument} · {p.strategy} · {STATUSES[p.status]}</p>
+                      <p className="truncate text-xs text-muted">{owner ? p.instrument : name(p.owner_id)} · {STATUSES[p.status]}</p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className={`font-semibold tabular-nums ${tone(s.netR)}`}>{signed(s.netR)}</p>
-                      <p className="text-xs text-muted">{s.total} · {show(s.winRate, '%')} won</p>
+                      <p className="text-xs text-muted">{show(s.winRate, '%')} won</p>
                     </div>
                   </div>
                   {account === 'prop' && (outcome ? (
@@ -66,7 +65,7 @@ export function Projects({ account, owner, name }: { account: Account; owner: st
                       <span className="tabular-nums"><span className="font-semibold">${outcome.balance.toLocaleString('en-US')}</span><span className="text-muted"> of ${Number(firm!.account_size).toLocaleString('en-US')}</span></span>
                       {outcome.phases.at(-1)!.reason && <span className="w-full text-danger">{outcome.phases.at(-1)!.reason}</span>}
                     </div>
-                  ) : <p className="border-t border-line pt-2 text-xs text-muted">This trader’s rule set cannot be read, so the challenge is not judged.</p>)}
+                  ) : <p className="border-t border-line pt-2 text-xs text-muted">Rules not available</p>)}
                 </li>
               );
             })}
@@ -225,10 +224,10 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
               <>
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className={`text-3xl font-bold tracking-tight tabular-nums ${tone(c.s.netR)}`}>{signed(c.s.netR)}</span>
-                  <span className="text-xs text-muted">{c.s.total} {c.s.total === 1 ? 'record' : 'records'} · {c.s.wins} won, {c.s.losses} lost</span>
+                  <span className="text-xs text-muted">{c.s.total} {c.s.total === 1 ? 'record' : 'records'}</span>
                 </span>
                 <span className="grid grid-cols-3 gap-2">
-                  {[['Win rate', show(c.s.winRate, '%')], ['Profit factor', show(c.s.profitFactor)], ['Drawdown', `${c.s.maxDrawdown}R`]].map(([label, value]) => (
+                  {[['Win rate', show(c.s.winRate, '%')], ['Factor', show(c.s.profitFactor)], ['Drawdown', `${c.s.maxDrawdown}R`]].map(([label, value]) => (
                     <span key={label} className="min-w-0 rounded-lg bg-bg px-2 py-2">
                       <span className="block truncate text-xs text-muted">{label}</span>
                       <span className="block text-sm font-semibold tabular-nums">{value}</span>
@@ -236,13 +235,13 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
                   ))}
                 </span>
               </>
-            ) : <span className="text-sm text-muted">No records in this period.</span>}
+            ) : <span className="text-sm text-muted">No records</span>}
           </button>
         ))}
       </section>
       <details className="group rounded-xl border border-line bg-card shadow-card print:hidden">
         <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
-          Compare all figures<ChevronDown className="size-5 shrink-0 text-muted group-open:rotate-180" aria-hidden />
+          All figures<ChevronDown className="size-5 shrink-0 text-muted group-open:rotate-180" aria-hidden />
         </summary>
         <div className="border-t border-line p-4">{comparison}</div>
       </details>
@@ -250,11 +249,11 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
       <div className="hidden print:block">{comparison}</div>
       <Projects account="prop" owner={owner} name={name} />
       <Projects account="personal" owner={owner} name={name} />
-      <Card title="Study and progress">
+      <Card title="Study">
         {!other || other.key !== key ? <Spinner /> : (
           <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-            {[['Market analyses', String(other.analyses)], ['Goals completed', `${done} of ${other.goals.length}`],
-              ...(other.entries === undefined ? [] : [['Personal journal entries', String(other.entries)], ['Books reading / finished', `${other.books} / ${other.finished}`]])].map(([label, value]) => (
+            {[['Analyses', String(other.analyses)], ['Goals', `${done} of ${other.goals.length}`],
+              ...(other.entries === undefined ? [] : [['Journal entries', String(other.entries)], ['Books read / done', `${other.books} / ${other.finished}`]])].map(([label, value]) => (
               <div key={label} className="min-w-0 rounded-lg bg-bg p-3">
                 <dt className="text-xs text-muted">{label}</dt>
                 <dd className="text-lg font-semibold tabular-nums">{value}</dd>
@@ -262,7 +261,6 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
             ))}
           </dl>
         )}
-        {owner !== profile.id && <p className="mt-2 text-xs text-muted">Personal journals and reading notes are private and are not reported.</p>}
       </Card>
     </>
   );

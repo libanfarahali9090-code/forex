@@ -189,7 +189,8 @@ export default function ReportsPage() {
             </div>
           )}
         </section>
-        <p className="text-xs text-muted">{title} · {subject} · {range}. Demo and historical records only.</p>
+        {/* On screen the tabs and lists already say this; paper needs it written. */}
+        <p className="hidden text-xs text-muted print:block">{title} · {subject} · {range}. Demo and historical records only.</p>
         <ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote>
         {source === 'overview' ? !invalid && (
           <Overview owner={who} from={from} to={to} name={name} onOpen={setSource} onCsv={setOverviewCsv} />
