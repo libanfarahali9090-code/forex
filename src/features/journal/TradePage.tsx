@@ -26,7 +26,9 @@ export default function TradePage() {
     if (t.error?.code === '22P02') return setTrade(null);
     if (t.error || a.error) return setError('Could not load this record.');
     setTrade(t.data as Trade | null);
-    const rows = (a.data as Attachment[]).sort((x, y) => y.kind.localeCompare(x.kind)); // before, then after
+    // Before pictures first, each kind in the order it was added.
+    const rows = (a.data as (Attachment & { created_at: string })[])
+      .sort((x, y) => y.kind.localeCompare(x.kind) || x.created_at.localeCompare(y.created_at));
     try {
       const urls = await signedUrls(rows.map((r) => r.storage_path));
       setShots(rows.map((r) => ({ ...r, url: urls[r.storage_path] })));
@@ -110,14 +112,18 @@ export default function TradePage() {
         <Card title="Screenshots">
           {shots.length === 0 ? <Empty>No screenshots. Use Edit to add them.</Empty> : (
             <div className="grid gap-4 md:grid-cols-2">
-              {shots.map((s) => (
-                <figure key={s.id}>
-                  <figcaption className="mb-1 text-xs text-muted capitalize">{s.kind}</figcaption>
-                  <a href={s.url} target="_blank" rel="noreferrer">
-                    <img src={s.url} alt={`${s.kind} screenshot`} className="w-full rounded-md border border-line" />
-                  </a>
-                </figure>
-              ))}
+              {shots.map((s) => {
+                const same = shots.filter((x) => x.kind === s.kind);
+                const label = same.length > 1 ? `${s.kind} ${same.indexOf(s) + 1}` : s.kind;
+                return (
+                  <figure key={s.id}>
+                    <figcaption className="mb-1 text-xs text-muted capitalize">{label}</figcaption>
+                    <a href={s.url} target="_blank" rel="noreferrer">
+                      <img src={s.url} alt={`${label} screenshot`} className="w-full rounded-md border border-line" />
+                    </a>
+                  </figure>
+                );
+              })}
             </div>
           )}
         </Card>

@@ -5,6 +5,7 @@ export const INSTRUMENTS = ['EURUSD', 'GBPUSD'];
 export const TIMEFRAMES = ['1M', '5M', '15M', '30M', '1H', '4H', 'D', 'W'];
 export const MISTAKES = ['Early entry', 'Late entry', 'Moved stop', 'Closed early', 'No setup', 'Oversized', 'Revenge trade'];
 export const RESULTS: Record<Outcome, string> = { open: 'Open', win: 'Win', loss: 'Loss', breakeven: 'Break-even' };
+export const MAX_BEFORE = 3;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const IMAGE_TYPES: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 
@@ -51,7 +52,7 @@ export function checkImage(file: File) {
   return '';
 }
 
-/** Uploads a screenshot, then replaces any earlier one of the same kind. */
+/** Uploads a screenshot. An after picture replaces the earlier one; before pictures are kept side by side. */
 export async function saveScreenshot(ownerId: string, tradeId: string, kind: Kind, file: File) {
   const { data: previous, error: readError } = await supabase
     .from('trade_attachments').select('id, storage_path').eq('trade_id', tradeId).eq('kind', kind);
@@ -65,7 +66,7 @@ export async function saveScreenshot(ownerId: string, tradeId: string, kind: Kin
     await bucket().remove([path]);
     throw insert.error;
   }
-  await removeAttachments(previous);
+  if (kind === 'after') await removeAttachments(previous);
 }
 
 export async function removeAttachments(rows: { id: string; storage_path: string }[]) {
