@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkTrade, computeStats, cumulativeR, groupRows, maxDrawdown, periodKey, periodRange, rMultiple, shiftMonth, todayIn, type StatRow } from '../src/lib/stats.ts';
+import { checkTrade, computeStats, cumulativeR, groupRows, lotsForPips, maxDrawdown, periodKey, periodRange, rateFor, rMultiple, shiftMonth, todayIn, type StatRow } from '../src/lib/stats.ts';
 
 const row = (result: StatRow['result'], r_multiple: number | null, trade_date = '2026-12-01'): StatRow =>
   ({ result, r_multiple, trade_date });
@@ -75,4 +75,16 @@ test('pip size and lot size', async () => {
   assert.equal(lotSize('USDJPY', 150.3, 150, 200), 1);
   assert.equal(lotSize('EURGBP', 0.85, 0.848, 100), null);
   assert.equal(lotSize('EURUSD', 1.1, 1.1, 100), null);
+});
+
+test('lot size for other pairs is turned into dollars', () => {
+  assert.equal(rateFor('EURUSD'), null);
+  assert.equal(rateFor('EURAUD'), 'AUDUSD');
+  assert.equal(rateFor('GBPJPY'), 'USDJPY');
+  assert.equal(lotsForPips('EURUSD', 20, 100), 0.5);
+  assert.equal(lotsForPips('XAUUSD', 50, 100), 0.2);
+  assert.equal(lotsForPips('USDJPY', 20, 100, 150), 0.75);
+  assert.equal(lotsForPips('GBPJPY', 30, 100, 150), 0.5);
+  assert.equal(lotsForPips('EURAUD', 20, 100, 0.625), 0.8);
+  assert.equal(lotsForPips('EURAUD', 20, 100), null);
 });

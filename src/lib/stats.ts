@@ -172,3 +172,20 @@ export function lotSize(instrument: string, entry: number, stop: number, risk: n
   const dollars = pair.endsWith('USD') ? loss : pair.startsWith('USD') ? loss / stop : null;
   return dollars === null ? null : Math.floor((risk / dollars) * 100 + 1e-6) / 100;
 }
+
+/** The price needed to turn this pair's losses into US dollars. Null for pairs already priced in dollars. */
+export function rateFor(pair: string): string | null {
+  const quote = pair.slice(3);
+  if (quote === 'USD') return null;
+  return ['EUR', 'GBP', 'AUD', 'NZD'].includes(quote) ? `${quote}USD` : `USD${quote}`;
+}
+
+/** Standard lots for a stop in pips. `rate` is the price of `rateFor(pair)`; null until it is given. */
+export function lotsForPips(pair: string, pips: number, risk: number, rate = 0): number | null {
+  const needed = rateFor(pair);
+  if (!(pips > 0) || !(risk > 0) || (needed && !(rate > 0))) return null;
+  // Risk in the pair's own quote currency.
+  const inQuote = !needed ? risk : needed.startsWith('USD') ? risk * rate : risk / rate;
+  const units = pair.startsWith('XAU') ? 100 : 100_000;
+  return Math.floor((inQuote / (pips * pipSize(pair) * units)) * 100 + 1e-6) / 100;
+}

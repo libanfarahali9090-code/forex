@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Card, Input, PageHeader } from '../components/ui';
-import { lotSize, pipSize } from '../lib/stats';
-import { INSTRUMENTS } from './journal/data';
+import { lotsForPips, rateFor } from '../lib/stats';
 
+// More pairs than the journal records; nothing here is saved to the account.
+const PAIRS = ['EURUSD', 'GBPUSD', 'AUDUSD', 'NZDUSD', 'USDJPY', 'USDCHF', 'USDCAD', 'XAUUSD', 'EURJPY', 'GBPJPY', 'EURGBP', 'EURAUD'];
 const RISKS = ['0.5', '1', '2'];
 
 function remembered(key: string, fallback: string) {
@@ -40,7 +41,12 @@ export default function CalculatorPage() {
   // The same keys as the backtest calculator, so balance and risk are typed once.
   const [balance, setBalance] = useState(() => remembered('calc-balance', '10000'));
   const [percent, setPercent] = useState(() => remembered('calc-risk', '1'));
-  const [pair, setPair] = useState(INSTRUMENTS[0]);
+  const [pair, setPair] = useState(() => {
+    const saved = remembered('calc-pair', PAIRS[0]);
+    return PAIRS.includes(saved) ? saved : PAIRS[0];
+  });
+  // Prices move, so they are not remembered between visits.
+  const [rates, setRates] = useState<Record<string, string>>({});
   const [stop, setStop] = useState('');
   const [target, setTarget] = useState('');
   const keep = (key: string, set: (v: string) => void, value: string) => {
@@ -50,7 +56,9 @@ export default function CalculatorPage() {
 
   const risk = (Number(balance) * Number(percent)) / 100;
   const pips = Number(stop);
-  const lots = risk > 0 && pips > 0 ? lotSize(pair, 0, pips * pipSize(pair), risk) : null;
+  const needed = rateFor(pair);
+  const rate = needed ? rates[needed] ?? '' : '';
+  const lots = lotsForPips(pair, pips, risk, Number(rate));
   const ratio = pips > 0 && Number(target) > 0 ? Number(target) / pips : null;
   const reward = ratio !== null && risk > 0 ? risk * ratio : null;
 
@@ -60,9 +68,9 @@ export default function CalculatorPage() {
   // Share of the bar taken by the stop; the rest is the target.
   const riskShare = ratio === null ? 100 : 100 / (1 + ratio);
 
-  const note = lots === null ? 'Enter your stop loss in pips.'
+  const note = lots === null ? (pips > 0 && needed && !(Number(rate) > 0) ? `Enter the ${needed} price.` : 'Enter your stop loss in pips.')
     : lots === 0 ? 'This risk is too small for 0.01 lots.'
-      : `${Math.round(lots * 100_000).toLocaleString('en-US')} units`;
+      : `${Math.round(lots * (pair === 'XAUUSD' ? 100 : 100_000)).toLocaleString('en-US')} ${pair === 'XAUUSD' ? 'ounces' : 'units'}`;
 
   return (
     <div className="mx-auto grid max-w-xl gap-4">
@@ -103,16 +111,21 @@ export default function CalculatorPage() {
 
       <Card className="rise [animation-delay:80ms]">
         <div className="grid gap-4">
-          <div role="group" aria-label="Pair" className="relative grid grid-cols-2 rounded-xl bg-bg p-1">
-            <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-accent-btn transition-transform duration-300 motion-reduce:transition-none"
-              style={{ transform: `translateX(${INSTRUMENTS.indexOf(pair) * 100}%)` }} />
-            {INSTRUMENTS.map((i) => (
-              <button key={i} type="button" aria-pressed={pair === i} onClick={() => setPair(i)}
-                className={`relative h-10 rounded-lg text-sm font-semibold transition-colors ${pair === i ? 'text-on-accent' : 'text-muted hover:text-text'}`}>
+          <div role="group" aria-label="Pair" className="grid grid-cols-4 gap-1 rounded-xl bg-bg p-1">
+            {PAIRS.map((i) => (
+              <button key={i} type="button" aria-pressed={pair === i} onClick={() => keep('calc-pair', setPair, i)}
+                className={`h-10 rounded-lg text-xs font-semibold transition active:scale-95 motion-reduce:transition-none sm:text-sm ${pair === i ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
                 {i}
               </button>
             ))}
           </div>
+
+          {needed && (
+            <div key={needed} className="rise">
+              <Input label={`${needed} price now`} type="number" inputMode="decimal" min="0" step="any" value={rate}
+                onChange={(e) => setRates({ ...rates, [needed]: e.target.value })} />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-3">
             <Input label="Stop loss (pips)" type="number" inputMode="decimal" min="0" step="any" placeholder="20" value={stop} onChange={(e) => setStop(e.target.value)} />
