@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Trophy, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import StrategyPicker from '../../components/StrategyPicker';
@@ -39,19 +39,28 @@ function Choice({ label, value, options, onChange }: {
 const GOOD = 'border-success bg-success/15 text-success';
 const BAD = 'border-danger bg-danger/15 text-danger';
 const PLAIN = 'border-line bg-card';
+const CHOICE = 'flex min-h-16 w-full items-center gap-3 rounded-xl border border-line p-3 text-left text-sm hover:border-accent';
 
 function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment[] }) {
   const profile = useAuth().profile!;
   const navigate = useNavigate();
   const toast = useToast();
-  // Live prop firm accounts. The field only appears for someone who has one.
+  // Where the record goes: the trader's own account, or one of the live prop firm accounts.
   const from = useSearchParams()[0].get('account');
   const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  // A new record asks first, unless it was started from an account's own page.
+  const [asking, setAsking] = useState(!trade && !from);
+  const chooser = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (asking && !chooser.current?.open) chooser.current?.showModal();
+  }, [asking]);
+  const choose = (id: string) => { setAccount(id); setAsking(false); };
   const [account, setAccount] = useState(trade ? trade.account_id ?? '' : from ?? '');
   const [profit, setProfit] = useState(text(trade?.profit));
   useEffect(() => {
     void supabase.from('trading_accounts').select('id, name').eq('owner_id', profile.id).order('created_at')
-      .then(({ data }) => setAccounts(data ?? []));
+      .then(({ data }) => { setAccounts(data ?? []); setLoaded(true); });
   }, [profile.id]);
   const [v, setV] = useState({
     trade_date: trade?.trade_date ?? todayIn(profile.timezone),
@@ -90,8 +99,8 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
   const scenario = SCENARIOS.includes(v.setup) ? v.setup : '';
   const popup = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (!trade && !popup.current?.open) popup.current?.showModal();
-  }, [trade]);
+    if (!trade && !asking && !popup.current?.open) popup.current?.showModal();
+  }, [trade, asking]);
   const moves = alignment(scenario, v.direction as 'buy' | 'sell');
   const strategyNotes = moves ? describe(moves) : '';
 
@@ -220,11 +229,45 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       return setError('The record was saved, but a screenshot did not upload. Press Save to try again.');
     }
     toast('Record saved');
-    navigate(from && account && !trade ? `/live?account=${account}` : `/journal/${id}`, { replace: true });
+    navigate(account && !trade ? `/live?account=${account}` : `/journal/${id}`, { replace: true });
   }
 
   return (
     <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:max-w-4xl">
+      {asking && (
+        <dialog ref={chooser} aria-label="Choose account" onCancel={() => choose('')}
+          className="m-auto max-h-[85dvh] w-[min(24rem,calc(100%-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-4 text-text shadow-xl backdrop:bg-black/50">
+          <div className="grid gap-2">
+            <h2 className="mb-1 text-base font-semibold">Which account?</h2>
+            <button type="button" onClick={() => choose('')} className={CHOICE}>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-info/15 text-info"><Wallet className="size-5" aria-hidden /></span>
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold">Trading account</span>
+                <span className="block text-xs text-muted">My own money</span>
+              </span>
+            </button>
+            {!loaded ? <Spinner /> : accounts.map((a) => (
+              <button key={a.id} type="button" onClick={() => choose(a.id)} className={CHOICE}>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warn/15 text-warn"><Trophy className="size-5" aria-hidden /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{a.name}</span>
+                  <span className="block text-xs text-muted">Live prop firm</span>
+                </span>
+              </button>
+            ))}
+            {loaded && !accounts.length && (
+              <Link to="/live" className={CHOICE}>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-warn/15 text-warn"><Trophy className="size-5" aria-hidden /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">Live prop firm</span>
+                  <span className="block text-xs text-muted">Add your account first</span>
+                </span>
+              </Link>
+            )}
+          </div>
+        </dialog>
+      )}
+
       <dialog ref={popup} aria-label="Your strategy"
         className="m-auto max-h-[85dvh] w-[min(28rem,calc(100%-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-4 text-text shadow-xl backdrop:bg-black/50">
         <div className="grid gap-3">
@@ -249,8 +292,8 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       {accounts.length > 0 && (
         <Card>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select label="Live account" value={account} onChange={(e) => setAccount(e.target.value)}>
-              <option value="">None</option>
+            <Select label="Account" value={account} onChange={(e) => setAccount(e.target.value)}>
+              <option value="">Trading account</option>
               {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
             {account && v.result !== 'open' && (
