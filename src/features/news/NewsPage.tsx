@@ -8,6 +8,7 @@ import { useAuth } from '../auth';
 import { Tabs } from '../records';
 import CalendarView from './CalendarView';
 import LiveNews from './LiveNews';
+import MoreDays from './MoreDays';
 import { CURRENCIES, evidence, type NewsEvent } from './data';
 
 const PAGE = 15;
@@ -99,8 +100,8 @@ export default function NewsPage() {
   return (
     <>
       <PageHeader title="News & Economic Calendar" action={section === 'events' && <Link to="/news/new" className={primaryLink}>Add event</Link>} />
-      <div className="mb-3"><Tabs label="Section" value={section} options={[['today', 'Calendar'], ['live', 'Live news'], ['events', 'My events']]} onChange={(v) => set({ tab: v })} /></div>
-      {section === 'today' ? <CalendarView /> : section === 'live' ? <LiveNews /> : (
+      <div className="mb-3 [&_button]:px-2.5 [&_button]:whitespace-nowrap sm:[&_button]:px-4"><Tabs label="Section" value={section} options={[['today', 'Today'], ['days', 'Week'], ['live', 'News'], ['events', 'My events']]} onChange={(v) => set({ tab: v })} /></div>
+      {section === 'today' ? <CalendarView /> : section === 'days' ? <MoreDays /> : section === 'live' ? <LiveNews /> : (
       <>
       <p className="mb-3 text-xs text-muted">Events in this list are entered by hand.</p>
       <div className="mb-3"><Tabs label="View" value={view} options={[['list', 'List'], ['calendar', 'Calendar']]} onChange={(v) => set({ view: v === 'list' ? '' : v, day: '' })} /></div>
