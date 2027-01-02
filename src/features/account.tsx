@@ -43,7 +43,9 @@ export function ProfilePage() {
     try {
       await save({ avatar_path: await smallPhoto(file) });
     } catch {
-      setPhotoError('Could not read that picture. Try a JPEG or PNG.');
+      setPhotoError(/hei[cf]/i.test(`${file.type} ${file.name}`)
+        ? 'This photo is in HEIC format. Take a screenshot of it and choose the screenshot.'
+        : `Could not open that picture (${file.type || file.name}). Try a screenshot of it.`);
     }
   }
 
