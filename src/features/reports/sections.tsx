@@ -1,4 +1,5 @@
 // The parts of the reports page that go beyond the figures of one kind of record.
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { signed } from '../../components/tradeViews';
@@ -39,30 +40,33 @@ export function Projects({ account, owner, name }: { account: Account; owner: st
     <Card title={account === 'prop' ? 'Prop firm challenges' : 'Personal account projects'}>
       {failed ? <ErrorNote>Could not load the projects.</ErrorNote> : !lab ? <Spinner /> : !mine.length ? <Empty>No projects yet.</Empty> : (
         <>
-          <p className="mb-2 text-xs text-muted">Each project from its first record, whatever period is chosen above.</p>
-          <ul className="divide-y divide-line">
+          <p className="mb-3 text-xs text-muted">Counted from each project’s first record, whatever the period above.</p>
+          <ul className="grid gap-2">
             {mine.map((p) => {
               const rows = lab.rows.filter((r) => r.project_id === p.id);
               const s = computeStats(rows);
               const firm = lab.firms.find((f) => f.id === p.prop_firm_id);
               const outcome = firm ? simulate(firm, rows) : null;
               return (
-                <li key={p.id} className="grid gap-1 py-3 text-sm last:pb-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    {p.owner_id === me ? <Link to={`/backtest/${p.id}`} className="tap min-w-0 truncate font-medium text-accent">{p.name}</Link>
-                      : <span className="min-w-0 truncate font-medium">{p.name}</span>}
-                    <span className={`font-semibold tabular-nums ${tone(s.netR)}`}>{signed(s.netR)}</span>
+                <li key={p.id} className="grid gap-2 rounded-xl border border-line p-3 text-sm">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      {p.owner_id === me ? <Link to={`/backtest/${p.id}`} className="tap block truncate font-semibold text-accent">{p.name}</Link>
+                        : <span className="block truncate font-semibold">{p.name}</span>}
+                      <p className="text-xs text-muted">{owner ? '' : `${name(p.owner_id)} · `}{p.instrument} · {p.strategy} · {STATUSES[p.status]}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={`font-semibold tabular-nums ${tone(s.netR)}`}>{signed(s.netR)}</p>
+                      <p className="text-xs text-muted">{s.total} · {show(s.winRate, '%')} won</p>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted">
-                    {owner ? '' : `${name(p.owner_id)} · `}{p.instrument} · {p.strategy} · {STATUSES[p.status]} · {s.total} {s.total === 1 ? 'record' : 'records'} · win rate {show(s.winRate, '%')}
-                  </p>
                   {account === 'prop' && (outcome ? (
-                    <p className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                      <VerdictChip outcome={outcome} />
-                      {firm!.name} · balance ${outcome.balance.toLocaleString('en-US')} on a ${Number(firm!.account_size).toLocaleString('en-US')} account
-                      {outcome.phases.at(-1)!.reason && <span className="text-danger">{outcome.phases.at(-1)!.reason}</span>}
-                    </p>
-                  ) : <p className="text-xs text-muted">This trader’s rule set cannot be read, so the challenge is not judged.</p>)}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-xs">
+                      <span className="flex min-w-0 items-center gap-2"><VerdictChip outcome={outcome} /><span className="truncate text-muted">{firm!.name}</span></span>
+                      <span className="tabular-nums"><span className="font-semibold">${outcome.balance.toLocaleString('en-US')}</span><span className="text-muted"> of ${Number(firm!.account_size).toLocaleString('en-US')}</span></span>
+                      {outcome.phases.at(-1)!.reason && <span className="w-full text-danger">{outcome.phases.at(-1)!.reason}</span>}
+                    </div>
+                  ) : <p className="border-t border-line pt-2 text-xs text-muted">This trader’s rule set cannot be read, so the challenge is not judged.</p>)}
                 </li>
               );
             })}
@@ -110,6 +114,7 @@ export function Records({ rows, name, showTrader, source }: { rows: Row[]; name:
 
 type Source = 'journal' | Account;
 const TITLES: Record<Source, string> = { journal: 'Journal', ...ACCOUNTS };
+const DOTS: Record<Source, string> = { journal: 'bg-info', personal: 'bg-accent', prop: 'bg-warn' };
 type Other = { analyses: number; goals: Goal[]; books?: number; finished?: number; entries?: number };
 
 /** Journal, personal account and prop firm side by side. They are compared, never added up. */
@@ -184,31 +189,65 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
   if (!columns) return <Spinner />;
   const done = other?.goals.filter((g) => isDone(g, profile.timezone)).length ?? 0;
 
+  // The three are kept apart and never added together.
+  const comparison = (
+    <table className="w-full table-fixed text-xs sm:text-sm">
+      <thead>
+        <tr>
+          <th className="pb-2" />
+          {columns.map((c) => <th key={c.source} scope="col" className="pb-2 pl-1 text-right font-semibold">{TITLES[c.source]}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {figures.map(([label, value]) => (
+          <tr key={label} className="border-t border-line">
+            <th scope="row" className="py-2 text-left font-normal text-muted">{label}</th>
+            {columns.map((c) => <td key={c.source} className={`pl-1 text-right font-semibold break-words tabular-nums ${label === 'Net R' ? tone(c.s.netR) : ''}`}>{value(c.s)}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
   return (
     <>
-      <Card title="Side by side">
-        <table className="w-full table-fixed text-xs sm:text-sm">
-          <thead>
-            <tr>
-              <th className="pb-2" />
-              {columns.map((c) => (
-                <th key={c.source} scope="col" className="pb-2 pl-1 text-right">
-                  <button type="button" onClick={() => onOpen(c.source)} className="tap font-semibold text-accent">{TITLES[c.source]}</button>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {figures.map(([label, value]) => (
-              <tr key={label} className="border-t border-line">
-                <th scope="row" className="py-2 text-left font-normal text-muted">{label}</th>
-                {columns.map((c) => <td key={c.source} className={`pl-1 text-right font-semibold break-words tabular-nums ${label === 'Net R' ? tone(c.s.netR) : ''}`}>{value(c.s)}</td>)}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-3 text-xs text-muted">Tap a heading for its full report. The three are kept apart and never added together.</p>
-      </Card>
+      <section aria-label="Accounts" className="grid gap-3 lg:grid-cols-3">
+        {columns.map((c) => (
+          <button key={c.source} type="button" onClick={() => onOpen(c.source)}
+            className="grid min-w-0 content-start gap-3 rounded-2xl border border-line bg-card p-4 text-left shadow-card hover:border-accent">
+            <span className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-sm font-semibold">
+                <span aria-hidden className={`size-2.5 rounded-full ${DOTS[c.source]}`} />{TITLES[c.source]}
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-muted print:hidden" aria-hidden />
+            </span>
+            {c.s.total ? (
+              <>
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className={`text-3xl font-bold tracking-tight tabular-nums ${tone(c.s.netR)}`}>{signed(c.s.netR)}</span>
+                  <span className="text-xs text-muted">{c.s.total} {c.s.total === 1 ? 'record' : 'records'} · {c.s.wins} won, {c.s.losses} lost</span>
+                </span>
+                <span className="grid grid-cols-3 gap-2">
+                  {[['Win rate', show(c.s.winRate, '%')], ['Profit factor', show(c.s.profitFactor)], ['Drawdown', `${c.s.maxDrawdown}R`]].map(([label, value]) => (
+                    <span key={label} className="min-w-0 rounded-lg bg-bg px-2 py-2">
+                      <span className="block truncate text-xs text-muted">{label}</span>
+                      <span className="block text-sm font-semibold tabular-nums">{value}</span>
+                    </span>
+                  ))}
+                </span>
+              </>
+            ) : <span className="text-sm text-muted">No records in this period.</span>}
+          </button>
+        ))}
+      </section>
+      <details className="group rounded-xl border border-line bg-card shadow-card print:hidden">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+          Compare all figures<ChevronDown className="size-5 shrink-0 text-muted group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="border-t border-line p-4">{comparison}</div>
+      </details>
+      {/* A closed section does not print, so paper gets its own copy. */}
+      <div className="hidden print:block">{comparison}</div>
       <Projects account="prop" owner={owner} name={name} />
       <Projects account="personal" owner={owner} name={name} />
       <Card title="Study and progress">
