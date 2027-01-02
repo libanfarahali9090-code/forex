@@ -63,17 +63,17 @@ export function rMultiple(entry: number, stop: number, exit: number): number | n
 /** Returns a message when prices or result contradict each other. */
 export function checkTrade(t: {
   direction: 'buy' | 'sell';
-  entry: number;
+  entry: number | null;
   stop: number | null;
   target: number | null;
   result: Outcome;
   r: number | null;
 }): string {
   const side = t.direction === 'buy' ? 1 : -1;
-  if (t.stop !== null && (t.entry - t.stop) * side <= 0) {
+  if (t.entry !== null && t.stop !== null && (t.entry - t.stop) * side <= 0) {
     return `For a ${t.direction}, the initial stop loss must be ${side > 0 ? 'below' : 'above'} the entry price.`;
   }
-  if (t.target !== null && (t.target - t.entry) * side <= 0) {
+  if (t.entry !== null && t.target !== null && (t.target - t.entry) * side <= 0) {
     return `For a ${t.direction}, the take profit must be ${side > 0 ? 'above' : 'below'} the entry price.`;
   }
   if (t.result === 'win' && t.r !== null && t.r <= 0) return 'A win must have a positive R multiple.';

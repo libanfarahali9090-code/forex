@@ -68,7 +68,7 @@ function Editor({ project, trade }: { project: Project; trade: HistoryTrade | nu
       ? `The date must be between ${formatDate(project.start_date)} and ${formatDate(project.end_date)}.` : '')
       || checkTrade({ direction: v.direction as 'buy' | 'sell', entry: Number(v.entry), stop: num(v.stop), target: num(v.target), result: v.result, r })
       || (r === null ? 'Enter an R multiple, or a stop loss and exit price so it can be calculated.' : '')
-      || Object.values(files).map(checkImage).find(Boolean);
+      || Object.values(files).filter(Boolean).map(checkImage).find(Boolean);
     if (problem) return setError(problem);
 
     setBusy(true);
