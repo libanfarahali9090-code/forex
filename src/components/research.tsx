@@ -56,12 +56,14 @@ export const Facts = ({ items }: { items: [string, ReactNode][] }) => (
 export type Mark = { date: string; strong?: boolean };
 
 /** Month grid (weeks start Monday). Each day shows how many entries it has. */
-export function MonthCalendar({ month, marks, selected, onMonth, onSelect }: {
+export function MonthCalendar({ month, marks = [], selected, onMonth, onSelect, day }: {
   month: string; // YYYY-MM
-  marks: Mark[];
+  marks?: Mark[];
   selected: string;
   onMonth: (month: string) => void;
   onSelect: (date: string) => void;
+  /** Draw a day yourself instead of counting entries. Cells stay short, for narrow columns. */
+  day?: (date: string) => { text: string; tone: string; label: string } | undefined;
 }) {
   const { to } = periodRange('month', `${month}-01`);
   const days = Number(to.slice(8));
@@ -81,6 +83,17 @@ export function MonthCalendar({ month, marks, selected, onMonth, onSelect }: {
           const date = `${month}-${String(i + 1).padStart(2, '0')}`;
           const found = marks.filter((m) => m.date === date);
           const strong = found.some((m) => m.strong);
+          if (day) {
+            const own = day(date);
+            return (
+              <button key={date} type="button" aria-pressed={selected === date} onClick={() => onSelect(selected === date ? '' : date)}
+                aria-label={`${date}: ${own?.label ?? 'no records'}`}
+                className={`flex h-12 min-w-0 flex-col items-center justify-center rounded-md border leading-tight tabular-nums ${selected === date ? 'border-accent' : 'border-line'} ${own?.tone ?? ''}`}>
+                <span className={own ? 'text-muted' : 'text-text'}>{i + 1}</span>
+                {own && <span className="text-[11px] font-semibold">{own.text}</span>}
+              </button>
+            );
+          }
           return (
             <button key={date} type="button" aria-pressed={selected === date} onClick={() => onSelect(selected === date ? '' : date)}
               aria-label={`${date}: ${found.length} entries${strong ? ', includes high impact' : ''}`}

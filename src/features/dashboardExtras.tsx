@@ -61,7 +61,7 @@ export function GoalsAndReminders() {
   const state = failed ? <ErrorNote>Could not load your goals.</ErrorNote> : !data ? <Spinner /> : null;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
+    <>
       <Panel title="Personal goals" link={{ to: '/goals', label: 'Open goals' }}>
         {state ?? (personal.length === 0 ? <Empty>No open goals.</Empty> : (
           <ul className="grid gap-3 text-sm">
@@ -99,6 +99,6 @@ export function GoalsAndReminders() {
           </ul>
         ))}
       </Panel>
-    </div>
+    </>
   );
 }

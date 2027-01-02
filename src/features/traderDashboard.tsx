@@ -11,6 +11,7 @@ import { Announcements, GoalsAndReminders } from './dashboardExtras';
 import { signed } from '../components/tradeViews';
 import { tone } from './records';
 import type { Trade } from './journal/data';
+import TradingDays from './traderDays';
 import { ResultText } from './journal/JournalPage';
 
 const RChart = lazy(() => import('./RChart'));
@@ -152,7 +153,8 @@ export default function TraderDashboard() {
         { to: '/journal/new', label: 'New record', icon: <Plus className="size-4" aria-hidden /> },
         { to: '/chart', label: 'Open chart', icon: <ChartLine className="size-4" aria-hidden /> },
       ]} />
-      <section aria-label="Results" className="overflow-hidden rounded-xl border border-line bg-card shadow-card">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
+      <section aria-label="Results" className="flex min-w-0 flex-col overflow-hidden rounded-xl xl:col-span-2 border border-line bg-card shadow-card">
         <div className="grid gap-2 border-b border-line p-2">
         <div className="flex gap-1 overflow-x-auto rounded-xl bg-bg p-1 sm:w-fit" role="group" aria-label="Date range">
           {PERIODS.map(([value, label]) => (
@@ -181,7 +183,7 @@ export default function TraderDashboard() {
                 <span className="font-medium text-success">{stats.wins} won</span> · <span className="font-medium text-danger">{stats.losses} lost</span> · {stats.breakeven} even{stats.open > 0 && ` · ${stats.open} open`}
               </p>
             </div>
-            <div className="px-2 md:px-3">
+            <div className="flex-1 px-2 md:px-3">
               {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
                 : <Empty>No closed records in this period. <Link to="/journal/new" className="text-accent">Add one</Link></Empty>}
             </div>
@@ -197,10 +199,11 @@ export default function TraderDashboard() {
           </>
         )}
       </section>
+        <TradingDays />
+      </div>
       <Announcements />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-3">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:col-span-2">
-        <Panel title="Recent records" link={{ to: '/journal', label: 'Journal' }}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
+        <Panel title="Recent records" className="xl:col-span-2" link={{ to: '/journal', label: 'Journal' }}>
           {!recent ? <Spinner /> : recent.length === 0 ? (
             <Empty>Nothing recorded yet. <Link to="/journal/new" className="text-accent">Add your first record</Link></Empty>
           ) : (
@@ -222,12 +225,11 @@ export default function TraderDashboard() {
             </ul>
           )}
         </Panel>
-          <GoalsAndReminders />
-        </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-          <BacktestProgress />
-          <RecentAnalysis />
-        </div>
+        <BacktestProgress />
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-3">
+        <GoalsAndReminders />
+        <RecentAnalysis />
       </div>
     </div>
   );
