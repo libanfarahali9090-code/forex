@@ -1,6 +1,6 @@
 import { ChevronDown, Trophy, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import StrategyPicker from '../../components/StrategyPicker';
 import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui';
 import { readChart, stopReader, warmReader } from '../../lib/readChart';
@@ -44,6 +44,9 @@ const CHOICE = 'flex min-h-16 w-full items-center gap-3 rounded-xl border border
 function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment[] }) {
   const profile = useAuth().profile!;
   const navigate = useNavigate();
+  // 'default' means this page was opened directly, so there is nowhere to go back to.
+  const opened = useLocation().key === 'default';
+  const cancel = () => (opened ? navigate('/journal', { replace: true }) : navigate(-1));
   const toast = useToast();
   // Where the record goes: the trader's own account, or one of the live prop firm accounts.
   const from = useSearchParams()[0].get('account');
@@ -235,7 +238,7 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
   return (
     <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:max-w-4xl">
       {asking && (
-        <dialog ref={chooser} aria-label="Choose account" onCancel={() => choose('')}
+        <dialog ref={chooser} aria-label="Choose account" onCancel={(e) => { e.preventDefault(); cancel(); }}
           className="m-auto max-h-[85dvh] w-[min(24rem,calc(100%-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-4 text-text shadow-xl backdrop:bg-black/50">
           <div className="grid gap-2">
             <h2 className="mb-1 text-base font-semibold">Which account?</h2>
@@ -264,6 +267,8 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
                 </span>
               </Link>
             )}
+            <button type="button" onClick={cancel}
+              className="mt-1 h-11 rounded-md border border-line text-sm font-medium hover:bg-bg-2">Cancel</button>
           </div>
         </dialog>
       )}
