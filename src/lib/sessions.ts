@@ -48,3 +48,12 @@ export function duration(minutes: number) {
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours}h ${minutes % 60}m` : `${minutes}m`;
 }
+
+/** Minutes until the market week starts again, to the nearest quarter hour. Zero when it is already open. */
+export function reopensIn(now: Date) {
+  if (!isWeekend(now)) return 0;
+  const quarter = 15 * 60000;
+  let next = Math.ceil(now.getTime() / quarter) * quarter;
+  while (isWeekend(new Date(next))) next += quarter;
+  return Math.round((next - now.getTime()) / 60000);
+}

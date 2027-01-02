@@ -4,7 +4,6 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
 import { useBrand } from '../lib/brand';
 import Avatar from './Avatar';
-import Sessions from './Sessions';
 import ThemeSwitch from './ThemeToggle';
 
 type Item = { to: string; label: string; icon: typeof Plus; tone?: string };
@@ -145,7 +144,6 @@ function SideMenu({ rail, onNavigate }: { rail: Rail; onNavigate?: () => void })
             <Items items={admin} rail={rail} onNavigate={onNavigate} onTip={onTip} />
           </Section>
         )}
-        {rail !== 'always' && <div className={`mt-auto shrink-0 ${rail === 'tablet' ? 'hidden lg:block' : ''}`}><Sessions /></div>}
       </div>
 
       <div className="grid shrink-0 gap-3 border-t border-line p-3">

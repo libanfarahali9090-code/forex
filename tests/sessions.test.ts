@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { duration, hhmm, sessionStates } from '../src/lib/sessions.ts';
+import { duration, hhmm, reopensIn, sessionStates } from '../src/lib/sessions.ts';
 
 test('shows the sessions in the viewer time zone', () => {
   // Thursday 19:12 in Addis Ababa.
@@ -25,4 +25,10 @@ test('does not promise an opening in the weekend', () => {
 test('writes short durations', () => {
   assert.equal(duration(48), '48m');
   assert.equal(duration(228), '3h 48m');
+});
+
+test('counts down to the start of the week', () => {
+  // Saturday 12:00 UTC; the week starts Sunday 17:00 in New York, 22:00 UTC.
+  assert.equal(reopensIn(new Date('2027-01-02T12:00:00Z')), 34 * 60);
+  assert.equal(reopensIn(new Date('2026-12-31T16:12:00Z')), 0);
 });
