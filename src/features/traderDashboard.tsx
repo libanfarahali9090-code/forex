@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, ChartLine, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { DashboardHeader, Panel } from '../components/dashboardParts';
+import Sessions from '../components/Sessions';
 import { Empty, ErrorNote, Input, Spinner } from '../components/ui';
 import { computeStats, cumulativeR, maxDrawdown, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
 import { formatDate, supabase } from '../lib/supabase';
@@ -155,6 +156,7 @@ export default function TraderDashboard() {
         { to: '/chart', label: 'Open chart', icon: <ChartLine className="size-4" aria-hidden /> },
       ]} />
       <Today />
+      <Sessions />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
       <section aria-label="Results" className="flex min-w-0 flex-col overflow-hidden rounded-xl xl:col-span-2 border border-line bg-card shadow-card">
         <div className="grid gap-2 border-b border-line p-2">
