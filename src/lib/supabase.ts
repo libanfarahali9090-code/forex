@@ -18,6 +18,7 @@ export type Profile = {
   timezone: string;
   theme: 'dark' | 'light';
   can_share_analysis: boolean;
+  avatar_path?: string | null;
   created_at: string;
 };
 

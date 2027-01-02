@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth';
 import { useBrand } from '../lib/brand';
+import Avatar from './Avatar';
 import Sessions from './Sessions';
 import ThemeSwitch from './ThemeToggle';
 
@@ -177,15 +178,15 @@ function SideMenu({ rail, onNavigate, onSearch }: { rail: Rail; onNavigate?: () 
             <ThemeSwitch compact={false} className="hidden lg:grid" />
           </>
         ) : <ThemeSwitch compact={rail === 'always'} />}
-        <div className={`flex items-center gap-2 ${rail === 'never' ? '' : rail === 'always' ? 'flex-col' : 'flex-col lg:flex-row'}`}>
-          <Link to="/profile" onClick={onNavigate} aria-label="Your profile" className="tap flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/15 font-semibold text-accent">
-            {name.charAt(0).toUpperCase()}
+        <div className={`flex items-center gap-2 ${rail === 'never' ? 'rounded-xl bg-bg p-2' : rail === 'always' ? 'flex-col' : 'flex-col lg:flex-row lg:rounded-xl lg:bg-bg lg:p-2'}`}>
+          <Link to="/profile" onClick={onNavigate} aria-label="Your profile" className={`tap flex min-w-0 items-center gap-3 ${rail === 'never' ? 'flex-1' : rail === 'always' ? '' : 'lg:flex-1'}`}>
+            <Avatar profile={profile} className="size-11 rounded-full ring-2 ring-accent/40" />
+            <span className={`min-w-0 flex-1 ${label[rail]}`}>
+              <span className="block truncate text-sm font-semibold">{name}</span>
+              <span className="mt-0.5 inline-block rounded-full bg-accent/12 px-2 text-xs font-medium text-accent capitalize">{profile?.role}</span>
+            </span>
           </Link>
-          <span className={`min-w-0 flex-1 ${label[rail]}`}>
-            <span className="block truncate text-sm font-medium">{name}</span>
-            <span className="block truncate text-xs text-muted">{profile?.email}</span>
-          </span>
-          <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-bg hover:text-text">
+          <button type="button" onClick={signOut} title="Sign out" aria-label="Sign out" className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-card hover:text-danger">
             <LogOut className="size-4.5" aria-hidden />
           </button>
         </div>
@@ -328,8 +329,8 @@ export default function Layout() {
             <Menu className="size-5" aria-hidden />
           </button>
           <Brand />
-          <Link to="/profile" aria-label="Your profile" className="tap ml-auto flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 font-semibold text-accent">
-            {(profile?.full_name || profile?.email || '').charAt(0).toUpperCase()}
+          <Link to="/profile" aria-label="Your profile" className="tap ml-auto flex size-11 shrink-0 items-center justify-center">
+            <Avatar profile={profile} className="size-10 rounded-full" />
           </Link>
         </header>
         <main key={pathname} className={`mx-auto p-4 pb-[calc(6rem+env(safe-area-inset-bottom))] max-w-7xl md:p-6 ${broad ? 'min-[1920px]:max-w-[104rem]' : ''}`}><Outlet /></main>
