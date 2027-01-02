@@ -8,6 +8,8 @@ import { computeStats, cumulativeR, groupRows, todayIn } from '../../lib/stats';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { tone } from '../records';
+import { fetchRows, type Row } from './data';
+import { Overview, Projects, Records } from './sections';
 
 const RChart = lazy(() => import('../RChart'));
 const SPANS: [Span, string][] = [['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year'], ['all', 'All'], ['custom', 'Custom']];
@@ -16,47 +18,33 @@ const GROUPS: [Group, string][] = [['strategy', 'Strategy'], ['instrument', 'Pai
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const monthName = (key: string) => new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${key}-01`));
 const chip = (on: boolean) => `h-10 shrink-0 rounded-lg px-3 text-sm font-medium whitespace-nowrap md:h-8 ${on ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`;
-type Source = 'journal' | 'backtest';
+type Source = 'overview' | 'journal' | 'personal' | 'prop';
+const SOURCES: [Source, string, string][] = [
+  ['overview', 'Overview', 'Overview'], ['journal', 'Journal', 'Trading journal'],
+  ['personal', 'Personal account', 'Personal account backtest (historical simulation)'], ['prop', 'Prop firm', 'Prop firm backtest (historical simulation)'],
+];
+/** One kind of record only. Personal account and prop firm backtests are kept apart too. */
+async function fetchSource(source: Source, owner: string, from: string, to: string): Promise<Row[]> {
+  if (source === 'overview') return [];
+  if (source === 'journal') return fetchRows('journal', owner, from, to);
+  return (await fetchRows('backtest', owner, from, to)).filter((r) => r.account === source);
+}
 type Person = { id: string; full_name: string; email: string };
 const show = (n: number | null, suffix = '') => (n === null ? '—' : `${n}${suffix}`);
 const difference = (n: number) => `${n > 0 ? '+' : ''}${Math.round(n * 100) / 100}`;
 
-/** Journal and historical figures come from different tables and are never combined. */
-async function fetchRows(source: Source, owner: string, from: string, to: string): Promise<ReportRow[]> {
-  const rows: ReportRow[] = [];
-  const date = source === 'journal' ? 'trade_date' : 'historical_date';
-  const columns = source === 'journal'
-    ? 'owner_id, trade_date, created_at, instrument, direction, strategy, setup, result, r_multiple, rule_adherence, mistake_categories'
-    : 'owner_id, historical_date, created_at, instrument, direction, setup, result, r_multiple, rule_adherence, backtest_projects(strategy)';
-  for (let start = 0; ; start += 1000) {
-    let query = supabase.from(source === 'journal' ? 'trades' : 'backtest_trades').select(columns);
-    if (owner) query = query.eq('owner_id', owner);
-    if (source === 'journal') query = query.is('archived_at', null);
-    if (from) query = query.gte(date, from);
-    if (to) query = query.lte(date, to);
-    const { data, error } = await query.order(date).order('id').range(start, start + 999);
-    if (error) throw error;
-    rows.push(...(data as unknown as Record<string, unknown>[]).map((r) => (source === 'journal' ? r : {
-      ...r,
-      trade_date: r.historical_date,
-      strategy: (r.backtest_projects as { strategy: string } | null)?.strategy ?? null,
-      mistake_categories: [],
-    }) as ReportRow));
-    if (data.length < 1000) return rows;
-  }
-}
-
 export default function ReportsPage() {
   const profile = useAuth().profile!;
   const admin = profile.role === 'admin';
-  const [source, setSource] = useState<Source>('journal');
-  const [span, setSpan] = useState<Span>('month');
+  const [source, setSource] = useState<Source>('overview');
+  const [span, setSpan] = useState<Span>('all');
   const [date, setDate] = useState(() => todayIn(profile.timezone));
   const [custom, setCustom] = useState(() => spanRange('month', todayIn(profile.timezone)));
   // '' means every account the database lets an administrator read.
   const [who, setWho] = useState(admin ? '' : profile.id);
   const [people, setPeople] = useState<Person[]>([]);
-  const [data, setData] = useState<{ key: string; rows: ReportRow[] }>();
+  const [data, setData] = useState<{ key: string; rows: Row[] }>();
+  const [overviewCsv, setOverviewCsv] = useState<unknown[][]>();
   const [error, setError] = useState('');
   const [group, setGroup] = useState<Group>('strategy');
   const { from, to } = span === 'custom' ? custom : spanRange(span, date || todayIn(profile.timezone));
@@ -78,7 +66,7 @@ export default function ReportsPage() {
   useEffect(() => {
     if (invalid) return;
     let stale = false;
-    fetchRows(source, who, from, to)
+    fetchSource(source, who, from, to)
       .then((rows) => { if (!stale) { setError(''); setData({ key: [source, who, from, to].join('|'), rows }); } })
       .catch(() => { if (!stale) setError('Could not build this report.'); });
     return () => { stale = true; };
@@ -89,7 +77,7 @@ export default function ReportsPage() {
     if (!beforeFrom) return;
     let stale = false;
     // The comparison is an extra: the report stands without it.
-    fetchRows(source, who, beforeFrom, beforeTo)
+    fetchSource(source, who, beforeFrom, beforeTo)
       .then((rows) => { if (!stale) setPrevious({ key: [source, who, beforeFrom, beforeTo].join('|'), rows }); })
       .catch(() => {});
     return () => { stale = true; };
@@ -98,7 +86,7 @@ export default function ReportsPage() {
   const report = useMemo(() => summarise(data?.rows ?? []), [data]);
   const points = useMemo(() => cumulativeR(data?.rows ?? []), [data]);
   const name = (id: string) => people.find((p) => p.id === id)?.full_name || people.find((p) => p.id === id)?.email || profile.full_name;
-  const title = `${source === 'journal' ? 'Trading journal' : 'Backtest (historical simulation)'} report`;
+  const title = `${SOURCES.find(([value]) => value === source)![2]} report`;
   const range = span === 'all' ? 'All time' : from === to ? formatDate(from) : `${from ? formatDate(from) : 'Start'} to ${to ? formatDate(to) : 'today'}`;
   const heading = span === 'month' ? monthName(from.slice(0, 7)) : span === 'year' ? from.slice(0, 4)
     : span === 'quarter' ? `Q${Math.ceil(Number(from.slice(5, 7)) / 3)} ${from.slice(0, 4)}` : range;
@@ -110,7 +98,7 @@ export default function ReportsPage() {
   ];
 
   function exportCsv() {
-    const csv = toCsv([
+    const csv = toCsv(source === 'overview' ? [[title], ['For', subject], ['Period', range], [], ...overviewCsv!] : [
       [title], ['For', subject], ['Period', range], [],
       ...figures, ['Rule adherence', show(report.adherence, '%')], [],
       ['Strategy', 'Records', 'Win rate %', 'Average R', 'Net R'],
@@ -128,6 +116,7 @@ export default function ReportsPage() {
   }
 
   const ready = data?.key === key && !invalid;
+  const exportable = source === 'overview' ? Boolean(overviewCsv) && !invalid : ready;
   const marks = useMemo(() => highlights(data?.rows ?? []), [data]);
   const earlier = before && previous?.key === beforeKey && previous.rows.length ? summarise(previous.rows) : null;
   const groupKey: Record<Group, (r: ReportRow) => string> = {
@@ -159,15 +148,15 @@ export default function ReportsPage() {
     <>
       <PageHeader title="Performance Reports" action={(
         <div className="flex gap-2 print:hidden">
-          <Button variant="secondary" disabled={!ready} onClick={exportCsv}><Download className="size-4" aria-hidden />CSV</Button>
-          <Button variant="secondary" disabled={!ready} onClick={() => window.print()}><Printer className="size-4" aria-hidden />PDF</Button>
+          <Button variant="secondary" disabled={!exportable} onClick={exportCsv}><Download className="size-4" aria-hidden />CSV</Button>
+          <Button variant="secondary" disabled={!exportable} onClick={() => window.print()}><Printer className="size-4" aria-hidden />PDF</Button>
         </div>
       )} />
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <section aria-label="Report filters" className="grid gap-3 rounded-xl border border-line bg-card p-3 shadow-card print:hidden">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-bg p-1 sm:w-72" role="group" aria-label="Records">
-              {([['journal', 'Journal'], ['backtest', 'Backtesting']] as const).map(([value, text]) => (
+            <div className="grid w-full grid-cols-2 gap-1 rounded-xl bg-bg p-1 sm:w-[34rem] sm:grid-cols-4" role="group" aria-label="Records">
+              {SOURCES.map(([value, text]) => (
                 <button key={value} type="button" aria-pressed={source === value} onClick={() => setSource(value)} className={chip(source === value)}>{text}</button>
               ))}
             </div>
@@ -201,7 +190,9 @@ export default function ReportsPage() {
         </section>
         <p className="text-sm text-muted">{title} · {subject} · {range}. Demo and historical records only.</p>
         <ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote>
-        {!ready ? (!invalid && !error && <Spinner />) : !report.total ? (
+        {source === 'overview' ? !invalid && (
+          <Overview owner={who} from={from} to={to} name={name} onOpen={setSource} onCsv={setOverviewCsv} />
+        ) : !ready ? (!invalid && !error && <Spinner />) : !report.total ? (
           <Card>
             <Empty>No records in this period.</Empty>
             {span !== 'all' && <div className="flex justify-center pb-4"><Button variant="secondary" onClick={() => setSpan('all')}>Show all time</Button></div>}
@@ -288,8 +279,10 @@ export default function ReportsPage() {
                 </Card>
               )}
             </div>
+            <Records key={key} rows={data!.rows} name={name} showTrader={allTraders} source={source === 'journal' ? 'journal' : 'backtest'} />
           </>
         )}
+        {(source === 'personal' || source === 'prop') && !invalid && <Projects account={source} owner={who} name={name} />}
       </div>
     </>
   );

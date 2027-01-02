@@ -1,14 +1,15 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, ChartLine, Plus } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import Donut from '../components/Donut';
-import { DashboardHeader, Figures, Panel } from '../components/dashboardParts';
+import { DashboardHeader, Panel } from '../components/dashboardParts';
 import { Empty, ErrorNote, Input, Spinner } from '../components/ui';
-import { computeStats, cumulativeR, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
+import { computeStats, cumulativeR, maxDrawdown, periodRange, todayIn, type Period, type StatRow } from '../lib/stats';
 import { formatDate, supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import { accountOf, ACCOUNTS, fetchProjects, fetchRows } from './backtest/data';
 import { Announcements, GoalsAndReminders } from './dashboardExtras';
+import { signed } from '../components/tradeViews';
+import { tone } from './records';
 import type { Trade } from './journal/data';
 import { ResultText } from './journal/JournalPage';
 
@@ -151,9 +152,9 @@ export default function TraderDashboard() {
         { to: '/journal/new', label: 'New record', icon: <Plus className="size-4" aria-hidden /> },
         { to: '/chart', label: 'Open chart', icon: <ChartLine className="size-4" aria-hidden /> },
       ]} />
-      <Announcements />
-      <div className="grid gap-2">
-        <div className="flex gap-1 overflow-x-auto rounded-xl border border-line bg-card p-1 sm:w-fit" role="group" aria-label="Date range">
+      <section aria-label="Results" className="overflow-hidden rounded-xl border border-line bg-card shadow-card">
+        <div className="grid gap-2 border-b border-line p-2">
+        <div className="flex gap-1 overflow-x-auto rounded-xl bg-bg p-1 sm:w-fit" role="group" aria-label="Date range">
           {PERIODS.map(([value, label]) => (
             <button key={value} type="button" aria-pressed={period === value} onClick={() => setPeriod(value)}
               className={`h-10 flex-1 rounded-lg px-2 sm:px-3 text-sm font-medium whitespace-nowrap md:h-8 ${period === value ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
@@ -167,27 +168,36 @@ export default function TraderDashboard() {
             <Input label="To" type="date" value={custom.to} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
           </div>
         )}
-      </div>
-      <ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote>
-      {!data || (data.key !== key && !error) ? <Spinner /> : (
-        <>
-          <Figures stats={stats} rows={data.rows} />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
-            <Panel title="Performance" note="Cumulative R from your demo journal" link={{ to: '/reports', label: 'Reports' }} className="xl:col-span-2">
+        </div>
+        <div className="px-4 pt-2"><ErrorNote>{invalid ? 'The start date is after the end date.' : error}</ErrorNote></div>
+        {!data || (data.key !== key && !error) ? <Spinner /> : (
+          <>
+            <div className="flex flex-wrap items-end justify-between gap-3 px-4 pb-2 md:px-5">
+              <div>
+                <p className="text-xs text-muted">Net result, demo journal</p>
+                <p className={`text-4xl font-semibold tracking-tight tabular-nums ${tone(stats.netR)}`}>{signed(stats.netR)}</p>
+              </div>
+              <p className="pb-1 text-sm text-muted">
+                <span className="font-medium text-success">{stats.wins} won</span> · <span className="font-medium text-danger">{stats.losses} lost</span> · {stats.breakeven} even{stats.open > 0 && ` · ${stats.open} open`}
+              </p>
+            </div>
+            <div className="px-2 md:px-3">
               {points.length ? <Suspense fallback={<Spinner />}><RChart points={points} theme={profile.theme} /></Suspense>
-                : <Empty>No closed records with an R multiple in this period.</Empty>}
-            </Panel>
-            <Panel title="Outcomes" note={stats.open ? `${stats.open} still open` : 'Wins, losses and break-even'}>
-              <Donut caption="records" slices={[
-                { label: 'Wins', value: stats.wins, color: 'var(--success)' },
-                { label: 'Losses', value: stats.losses, color: 'var(--danger)' },
-                { label: 'Break-even', value: stats.breakeven, color: 'var(--warn)' },
-                { label: 'Open', value: stats.open, color: 'var(--info)' },
-              ]} />
-            </Panel>
-          </div>
-        </>
-      )}
+                : <Empty>No closed records in this period. <Link to="/journal/new" className="text-accent">Add one</Link></Empty>}
+            </div>
+            <dl className="grid grid-cols-4 divide-x divide-line border-t border-line text-center">
+              {([['Win rate', stats.winRate === null ? '—' : `${stats.winRate}%`], ['Average', signed(stats.averageR)],
+                ['Profit factor', stats.profitFactor === null ? '—' : String(stats.profitFactor)], ['Drawdown', `${maxDrawdown(data.rows)}R`]] as const).map(([label, value]) => (
+                <div key={label} className="min-w-0 px-1 py-3">
+                  <dd className="truncate text-base font-semibold tabular-nums sm:text-xl">{value}</dd>
+                  <dt className="truncate text-xs text-muted">{label}</dt>
+                </div>
+              ))}
+            </dl>
+          </>
+        )}
+      </section>
+      <Announcements />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-3">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:col-span-2">
         <Panel title="Recent records" link={{ to: '/journal', label: 'Journal' }}>

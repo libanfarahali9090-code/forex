@@ -1,12 +1,14 @@
 import { ArrowRight, ChartColumn, Clock, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import AdminSummaries from './admin/summaries';
+import useTraderSummaries from './admin/summaries';
 import { Announcements } from './dashboardExtras';
 import { DashboardHeader, Panel } from '../components/dashboardParts';
+import { signed } from '../components/tradeViews';
 import Sessions from '../components/Sessions';
 import { Badge, Empty, ErrorNote, Spinner } from '../components/ui';
 import { formatDate, supabase, type Profile } from '../lib/supabase';
+import { tone } from './records';
 
 type Newest = Pick<Profile, 'id' | 'full_name' | 'email' | 'status' | 'created_at'>;
 type Data = {
@@ -64,7 +66,7 @@ function WeekBars({ days }: { days: Data['days'] }) {
   const max = Math.max(1, ...days.map((d) => d.count));
   const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
   return (
-    <ul className="flex h-56 items-stretch gap-2">
+    <ul className="flex h-40 items-stretch gap-2">
       {days.map(({ date, count }, i) => (
         <li key={date.getTime()} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-xs">
           <span className="font-medium tabular-nums">{count}</span>
@@ -78,40 +80,104 @@ function WeekBars({ days }: { days: Data['days'] }) {
   );
 }
 
+const avatar = (name: string) => (
+  <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/12 text-sm font-semibold text-accent">
+    {name.charAt(0).toUpperCase()}
+  </span>
+);
+
 function TraderOverview({ data }: { data: Data }) {
   const parts = [
     { label: 'Active', value: data.active, bar: 'bg-success' },
     { label: 'Pending', value: data.pending, bar: 'bg-warn' },
     { label: 'Suspended', value: data.suspended, bar: 'bg-danger' },
   ];
-  const share = (n: number) => (data.total ? Math.round((n / data.total) * 100) : 0);
+  const share = (n: number) => (data.total ? (n / data.total) * 100 : 0);
   return (
-    <section aria-label="Traders overview" className="overflow-hidden rounded-xl border border-line bg-card shadow-card">
-      <dl className="grid grid-cols-2 gap-px bg-line lg:grid-cols-4">
-        <div className="bg-card p-4 md:px-5">
-          <dt className="text-xs text-muted">Total traders</dt>
-          <dd className="text-3xl font-semibold tracking-tight tabular-nums">{data.total}</dd>
-        </div>
-        {parts.map((p) => (
-          <div key={p.label} className="bg-card p-4 md:px-5">
-            <dt className="flex items-center gap-1.5 text-xs text-muted"><span aria-hidden className={`size-2 rounded-full ${p.bar}`} />{p.label}</dt>
-            <dd className="flex items-baseline gap-2">
-              <span className="text-3xl font-semibold tracking-tight tabular-nums">{p.value}</span>
-              <span className="text-xs text-muted">{share(p.value)}%</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="flex h-1.5 bg-line" aria-hidden>
+    <section aria-label="Traders overview" className="rounded-xl border border-line bg-card p-4 shadow-card md:px-5">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+        <p><span className="text-3xl font-semibold tracking-tight tabular-nums">{data.total}</span> <span className="text-sm text-muted">traders</span></p>
+        <dl className="flex gap-4 text-sm">
+          {parts.map((p) => (
+            <div key={p.label} className="flex items-center gap-1.5">
+              <span aria-hidden className={`size-2 rounded-full ${p.bar}`} />
+              <dt className="text-muted">{p.label}</dt>
+              <dd className="font-semibold tabular-nums">{p.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <div className="mt-3 flex h-2 gap-0.5 overflow-hidden rounded-full bg-line" aria-hidden>
         {parts.map((p) => <span key={p.label} className={p.bar} style={{ width: `${share(p.value)}%` }} />)}
       </div>
     </section>
   );
 }
 
+/** One list of traders, seen by results or by when they joined. */
+function Traders({ newest, summaries }: { newest: Newest[]; summaries: ReturnType<typeof useTraderSummaries> }) {
+  const [view, setView] = useState<'results' | 'newest'>('results');
+  const { data, failed } = summaries;
+  return (
+    <Panel title="Traders" note={view === 'results' ? 'Journal records, best net R first' : 'Most recently joined'} link={{ to: '/admin/traders', label: 'Manage' }}>
+      <div role="group" aria-label="Trader list" className="mb-2 grid grid-cols-2 gap-1 rounded-lg border border-line p-1 sm:w-72">
+        {([['results', 'Results'], ['newest', 'Newest']] as const).map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={view === value} onClick={() => setView(value)}
+            className={`h-10 rounded-md text-sm font-medium md:h-8 ${view === value ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {view === 'newest' ? (newest.length === 0 ? <Empty>No traders yet.</Empty> : (
+        <ul className="divide-y divide-line">
+          {newest.map((t) => (
+            <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
+              {avatar(t.full_name || t.email)}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{t.full_name || 'Unnamed'}</span>
+                <span className="block truncate text-xs text-muted">Joined {formatDate(t.created_at)}</span>
+              </span>
+              <Badge status={t.status} />
+            </li>
+          ))}
+        </ul>
+      )) : failed ? <ErrorNote>Could not load trader summaries.</ErrorNote> : !data ? <Spinner /> : data.people.length === 0 ? <Empty>No traders yet.</Empty> : (
+        <ul className="max-h-96 divide-y divide-line overflow-auto" tabIndex={0} aria-label="Trader performance">
+          {data.people.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 py-2 text-sm">
+              {avatar(p.full_name || p.email)}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{p.full_name || p.email}</span>
+                <span className="block text-xs text-muted">
+                  {p.total} {p.total === 1 ? 'record' : 'records'}{p.winRate !== null && ` · ${p.winRate}% won`}
+                </span>
+              </span>
+              <span className={`shrink-0 font-semibold tabular-nums ${tone(p.netR)}`}>{signed(p.netR)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function Tiles({ list }: { list: [string, number | string][] }) {
+  return (
+    <dl className="grid grid-cols-3 gap-2 text-center">
+      {list.map(([label, value]) => (
+        <div key={label} className="rounded-lg bg-bg px-1 py-2.5">
+          <dd className="text-xl font-semibold tabular-nums">{value}</dd>
+          <dt className="text-xs text-muted">{label}</dt>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export default function AdminDashboard() {
   const [data, setData] = useState<Data>();
   const [failed, setFailed] = useState(false);
+  const summaries = useTraderSummaries();
 
   useEffect(() => {
     load().then(setData, () => setFailed(true));
@@ -126,7 +192,6 @@ export default function AdminDashboard() {
         { to: '/admin/traders', label: 'Manage traders', icon: <Users className="size-4" aria-hidden /> },
         { to: '/reports', label: 'Reports', icon: <ChartColumn className="size-4" aria-hidden /> },
       ]} />
-      <Announcements />
       {data.pending > 0 && (
         <Link to="/admin/traders" className="flex items-center gap-3 rounded-xl border border-warn/40 bg-warn/10 p-3 text-sm md:px-5">
           <Clock className="size-5 shrink-0 text-warn" aria-hidden />
@@ -135,34 +200,26 @@ export default function AdminDashboard() {
         </Link>
       )}
       <TraderOverview data={data} />
+      <Announcements />
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-3">
-        <Panel title="Activity" note={`${week} actions in the last 7 days`} className="xl:col-span-2">
-          <WeekBars days={data.days} />
-        </Panel>
-        <Panel title="Newest traders" link={{ to: '/admin/traders', label: 'All' }}>
-          {data.newest.length === 0 ? <Empty>No traders yet.</Empty> : (
-            <ul className="-my-2 divide-y divide-line">
-              {data.newest.map((t) => (
-                <li key={t.id} className="flex items-center gap-3 py-2 text-sm">
-                  <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/12 font-semibold text-accent">
-                    {(t.full_name || t.email).charAt(0).toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{t.full_name || 'Unnamed'}</span>
-                    <span className="block truncate text-xs text-muted">Joined {formatDate(t.created_at)}</span>
-                  </span>
-                  <Badge status={t.status} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:col-span-2">
+          <Traders newest={data.newest} summaries={summaries} />
+          <Panel title="Activity" note={`${week} actions in the last 7 days`}>
+            <WeekBars days={data.days} />
+          </Panel>
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          <Panel title="Platform records" link={{ to: '/reports', label: 'Reports' }}>
+            <Tiles list={data.records.map(([label, value]) => [label.replace(' records', '').replace('Backtest projects', 'Projects'), value])} />
+          </Panel>
+          <Panel title="Shared research">
+            {summaries.data ? <Tiles list={summaries.data.research.map(([label, value]) => [label.replace('Shared ', '').replace('market ', '').replace(' events', ''), value])} />
+              : summaries.failed ? <Empty>Not available.</Empty> : <Spinner />}
+          </Panel>
+          <Sessions />
+        </div>
       </div>
-
-      <AdminSummaries records={data.records} />
-
-      <Sessions large />
     </div>
   );
 }

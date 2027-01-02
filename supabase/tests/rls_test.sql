@@ -132,6 +132,18 @@ set request.jwt.claim.sub = :'cal';
 select t.check((select count(*) = 0 from storage.objects), 'making it private hides the screenshot again');
 select t.check((select count(*) = 0 from public.shared_authors()), 'and the author name');
 
+-- Prop firm rule sets: the owner's, readable by an administrator, nobody else.
+set request.jwt.claim.sub = :'bea';
+insert into public.prop_firms (name, account_size, risk_pct, max_loss_pct) values ('Bea rules', 100000, 1, 10);
+set request.jwt.claim.sub = :'cal';
+select t.check((select count(*) = 0 from public.prop_firms), 'a trader cannot read another trader''s rules');
+set request.jwt.claim.sub = :'admin';
+select t.check((select count(*) = 1 from public.prop_firms), 'admin can read rules');
+update public.prop_firms set name = 'changed';
+delete from public.prop_firms;
+set request.jwt.claim.sub = :'bea';
+select t.check((select name = 'Bea rules' from public.prop_firms), 'admin cannot change or delete rules');
+
 reset role;
 set role anon;
 set request.jwt.claim.sub = '';
