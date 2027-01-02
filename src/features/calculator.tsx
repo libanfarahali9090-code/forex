@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Card, Input, PageHeader } from '../components/ui';
+import { Card, Input, PageHeader, Select } from '../components/ui';
 import { lotsForPips, rateFor } from '../lib/stats';
 
 // More pairs than the journal records; nothing here is saved to the account.
@@ -111,14 +111,9 @@ export default function CalculatorPage() {
 
       <Card className="rise [animation-delay:80ms]">
         <div className="grid gap-4">
-          <div role="group" aria-label="Pair" className="grid grid-cols-4 gap-1 rounded-xl bg-bg p-1">
-            {PAIRS.map((i) => (
-              <button key={i} type="button" aria-pressed={pair === i} onClick={() => keep('calc-pair', setPair, i)}
-                className={`h-10 rounded-lg text-xs font-semibold transition active:scale-95 motion-reduce:transition-none sm:text-sm ${pair === i ? 'bg-accent-btn text-on-accent' : 'text-muted hover:text-text'}`}>
-                {i}
-              </button>
-            ))}
-          </div>
+          <Select label="Pair" value={pair} onChange={(e) => keep('calc-pair', setPair, e.target.value)}>
+            {PAIRS.map((i) => <option key={i}>{i}</option>)}
+          </Select>
 
           {needed && (
             <div key={needed} className="rise">
