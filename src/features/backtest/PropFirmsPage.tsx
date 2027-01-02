@@ -1,31 +1,40 @@
+import { ArrowLeft, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { TextArea } from '../../components/research';
-import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui';
-import { TEMPLATE_DATE, TEMPLATES, type Rules } from '../../lib/propfirm';
+import { Button, Card, ErrorNote, Input, PageHeader, Spinner, useToast } from '../../components/ui';
+import { TEMPLATES, type Rules } from '../../lib/propfirm';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { PROP_SETUP, useFirms, type Firm } from './prop';
 
-const summary = (f: Rules) => [
-  `$${Number(f.account_size).toLocaleString('en-US')}`,
-  f.targets.length ? `target ${f.targets.map((t) => `${Number(t)}%`).join(' then ')}` : 'instant funding',
-  f.daily_loss_pct ? `daily loss ${Number(f.daily_loss_pct)}%` : 'no daily limit',
-  `max loss ${Number(f.max_loss_pct)}%${f.drawdown === 'static' ? '' : ' trailing'}`,
-].join(', ');
+const size = (n: number) => `$${Number(n).toLocaleString('en-US')}`;
+const DRAWDOWNS: [Rules['drawdown'], string][] = [['static', 'Fixed'], ['day', 'Trails daily'], ['trade', 'Trails trades']];
+const iconButton = 'flex size-11 shrink-0 items-center justify-center rounded-lg border border-line md:size-9';
+
+function Limit({ label, value, tone = '' }: { label: string; value: string; tone?: string }) {
+  return (
+    <div className="min-w-0 rounded-lg bg-bg p-2.5 text-center">
+      <dd className={`truncate text-sm font-semibold tabular-nums ${tone}`}>{value}</dd>
+      <dt className="text-xs text-muted">{label}</dt>
+    </div>
+  );
+}
 
 export default function PropFirmsPage() {
   const owner = useAuth().profile!.id;
   const toast = useToast();
+  const navigate = useNavigate();
   const { firms, missing, reload } = useFirms(owner);
-  const [draft, setDraft] = useState<{ id?: string; rules: Rules; round: number }>({ rules: TEMPLATES[0], round: 0 });
+  const [draft, setDraft] = useState<{ id?: string; rules: Rules; round: number }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [inUse, setInUse] = useState('');
-  const open = (rules: Rules, id?: string) => { setError(''); setDraft((d) => ({ id, rules, round: d.round + 1 })); };
+  const open = (rules: Rules, id?: string) => { setError(''); setInUse(''); setDraft((d) => ({ id, rules, round: (d?.round ?? 0) + 1 })); };
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (!draft) return;
     const form = new FormData(e.currentTarget);
     const text = (n: string) => String(form.get(n) ?? '').trim();
     const optional = (n: string) => (text(n) === '' ? null : Number(text(n)));
@@ -47,7 +56,7 @@ export default function PropFirmsPage() {
     setBusy(false);
     if (saved.error) return setError('Could not save. Check that every number is in range.');
     toast('Rules saved');
-    open(rules, saved.data.id as string);
+    setDraft(undefined);
     reload();
   }
 
@@ -60,80 +69,109 @@ export default function PropFirmsPage() {
     if (!window.confirm(`Delete "${f.name}"?`)) return;
     const { error } = await supabase.from('prop_firms').delete().eq('id', f.id);
     if (error) return setError('Could not delete these rules.');
-    if (draft.id === f.id) open(TEMPLATES[0]);
     reload();
   }
 
-  const r = draft.rules;
-  const num = (label: string, name: keyof Rules, props: { hint?: string; required?: boolean; step?: string } = {}) => (
-    <Input label={label} name={name} type="number" min={0} step={props.step ?? '0.01'} required={props.required}
-      defaultValue={r[name] === null ? '' : Number(r[name])} hint={props.hint} />
+  // With no rule sets yet, the form is shown straight away.
+  const editing = draft ?? (firms && !firms.length ? { rules: TEMPLATES[0], round: 0, id: undefined } : undefined);
+  const r = editing?.rules ?? TEMPLATES[0];
+  const num = (label: string, name: keyof Rules, props: { placeholder?: string; required?: boolean; step?: string } = {}) => (
+    <Input label={label} name={name} type="number" inputMode="decimal" min={0} step={props.step ?? '0.01'} required={props.required}
+      placeholder={props.placeholder} defaultValue={r[name] === null ? '' : Number(r[name])} />
   );
 
   return (
-    <>
-      <Link to="/backtest?account=prop" className="mb-2 inline-block py-2 text-sm text-accent">Back to the laboratory</Link>
-      <PageHeader title="Prop firm rules" />
-      {missing ? <ErrorNote>{PROP_SETUP}</ErrorNote> : !firms ? <Spinner /> : (
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[20rem_minmax(0,1fr)]">
-          <div className="grid content-start gap-4">
-            <ErrorNote>{inUse}</ErrorNote>
-            <Card title="My rule sets">
-              {firms.length === 0 ? <Empty>None yet. Pick a template, adjust it and save.</Empty> : (
-                <ul className="divide-y divide-line">
-                  {firms.map((f) => (
-                    <li key={f.id} className={`py-2 text-sm ${draft.id === f.id ? 'text-accent' : ''}`}>
-                      <span className="block font-medium break-words">{f.name}</span>
-                      <span className="block text-xs text-muted">{summary(f)}</span>
-                      <span className="flex gap-4">
-                        <button type="button" className="py-2 text-accent" aria-label={`Edit ${f.name}`} onClick={() => open(f, f.id)}>Edit</button>
-                        <button type="button" className="py-2 text-danger" aria-label={`Delete ${f.name}`} onClick={() => remove(f)}>Delete</button>
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:max-w-4xl">
+      <div>
+        <button type="button" onClick={() => (draft && firms?.length ? setDraft(undefined) : navigate(-1))}
+          className="mb-1 inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-accent">
+          <ArrowLeft className="size-4" aria-hidden />Back
+        </button>
+        <PageHeader title={editing ? (editing.id ? 'Edit rules' : 'New rules') : 'Prop firm rules'}
+          action={!editing && firms && <Button onClick={() => open(TEMPLATES[0])}><Plus className="size-4" aria-hidden />New</Button>} />
+      </div>
+      {missing ? <ErrorNote>{PROP_SETUP}</ErrorNote> : !firms ? <Spinner /> : !editing ? (
+        <>
+          <ErrorNote>{inUse || error}</ErrorNote>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {firms.map((f) => (
+              <li key={f.id} className="min-w-0 rounded-xl border border-line bg-card p-4 shadow-card">
+                <div className="flex items-center gap-3">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-accent"><ShieldCheck className="size-5" aria-hidden /></span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-sm font-semibold">{f.name}</h2>
+                    <p className="text-xs text-muted tabular-nums">{size(f.account_size)}</p>
+                  </div>
+                  <button type="button" className={`${iconButton} text-accent`} aria-label={`Edit ${f.name}`} onClick={() => open(f, f.id)}><Pencil className="size-4" aria-hidden /></button>
+                  <button type="button" className={`${iconButton} text-danger`} aria-label={`Delete ${f.name}`} onClick={() => remove(f)}><Trash2 className="size-4" aria-hidden /></button>
+                </div>
+                <dl className="mt-3 grid grid-cols-3 gap-2">
+                  <Limit label="Target" value={f.targets.length ? f.targets.map((t) => `${Number(t)}%`).join(' · ') : 'Funded'} tone="text-success" />
+                  <Limit label="Day loss" value={f.daily_loss_pct ? `${Number(f.daily_loss_pct)}%` : 'None'} tone="text-warn" />
+                  <Limit label="Max loss" value={`${Number(f.max_loss_pct)}%`} tone="text-danger" />
+                </dl>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          {!editing.id && (
+            <div>
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Templates">
+                {TEMPLATES.map((t) => (
+                  <button key={t.name} type="button" aria-pressed={r.name === t.name} onClick={() => open(t)}
+                    className={`min-h-11 rounded-full border px-3 text-sm md:min-h-9 ${r.name === t.name ? 'border-accent bg-accent/12 font-semibold text-accent' : 'border-line text-muted'}`}>
+                    {t.name}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted">Check the numbers with your firm.</p>
+            </div>
+          )}
+          <form key={editing.round} onSubmit={submit} className="grid gap-4">
+            <Card>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="col-span-2"><Input label="Name" name="name" defaultValue={r.name} maxLength={80} required /></div>
+                {num('Account size ($)', 'account_size', { required: true })}
+                {num('Risk per trade (%)', 'risk_pct', { required: true })}
+                <div className="col-span-2"><Input label="Profit target (%)" name="targets" placeholder="10, 5 for two phases" defaultValue={r.targets.map(Number).join(', ')} /></div>
+                {num('Daily loss (%)', 'daily_loss_pct', { placeholder: 'None' })}
+                {num('Max loss (%)', 'max_loss_pct', { required: true })}
+              </div>
             </Card>
-            <Card title="Start from a template">
-              <div className="grid gap-2">
-                {TEMPLATES.map((t) => <Button key={t.name} variant="secondary" onClick={() => open(t)}>{t.name}</Button>)}
+            <details className="rounded-xl border border-line bg-card p-4 shadow-card">
+              <summary className="cursor-pointer text-sm font-semibold">More rules</summary>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <fieldset className="col-span-2">
+                  <legend className="mb-1.5 text-sm font-medium">Max loss type</legend>
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-bg p-1">
+                    {DRAWDOWNS.map(([key, text]) => (
+                      <label key={key} className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-transparent px-1 text-center text-sm text-muted has-checked:border-accent has-checked:bg-card has-checked:font-semibold has-checked:text-accent has-focus-visible:outline-2 md:min-h-9">
+                        <input type="radio" name="drawdown" value={key} defaultChecked={r.drawdown === key} className="sr-only" />{text}
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <label className="col-span-2 flex min-h-11 items-center gap-2 text-sm">
+                  <input type="checkbox" name="locks_at_start" className="size-4" defaultChecked={r.locks_at_start} />
+                  Trailing stops at the start balance
+                </label>
+                {num('Min. trading days', 'min_days', { step: '1' })}
+                {num('Min. day profit (%)', 'min_day_profit_pct')}
+                {num('Time limit (days)', 'max_days', { step: '1', placeholder: 'None' })}
+                {num('Best day max (%)', 'consistency_pct', { placeholder: 'None' })}
+                {num('Max trades a day', 'max_trades_per_day', { step: '1', placeholder: 'None' })}
+                <div className="col-span-2">
+                  <TextArea label="Notes" name="notes" maxLength={2000} defaultValue={r.notes ?? ''} />
+                </div>
               </div>
-              <p className="mt-3 text-xs text-muted">Based on published rules as read on {TEMPLATE_DATE}. Firms change them and they differ by account, so check your firm's site.</p>
-            </Card>
-          </div>
-          <Card title={draft.id ? 'Edit rules' : 'New rule set'}>
-            <form key={draft.round} onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2"><Input label="Firm or plan name" name="name" defaultValue={r.name} maxLength={80} required /></div>
-              {num('Account size ($)', 'account_size', { required: true })}
-              {num('Risk per record (%)', 'risk_pct', { required: true, hint: 'What 1R is worth, as a share of the account.' })}
-              <Input label="Profit target per phase (%)" name="targets" defaultValue={r.targets.map(Number).join(', ')} hint="10, 5 means two phases. Leave empty for instant funding." />
-              {num('Maximum daily loss (%)', 'daily_loss_pct', { hint: 'Empty for no daily limit.' })}
-              {num('Maximum total loss (%)', 'max_loss_pct', { required: true })}
-              <Select label="Maximum loss type" name="drawdown" defaultValue={r.drawdown}>
-                <option value="static">Fixed from the starting balance</option>
-                <option value="day">Trails the highest end-of-day balance</option>
-                <option value="trade">Trails the highest closed balance</option>
-              </Select>
-              <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2">
-                <input type="checkbox" name="locks_at_start" className="size-4" defaultChecked={r.locks_at_start} />
-                A trailing limit stops rising at the starting balance
-              </label>
-              {num('Minimum trading days', 'min_days', { step: '1' })}
-              {num('Day counts only with this profit (%)', 'min_day_profit_pct', { hint: '0 counts every traded day.' })}
-              {num('Time limit per phase (days)', 'max_days', { step: '1', hint: 'Empty for no limit.' })}
-              {num('Consistency: best day at most (%)', 'consistency_pct', { hint: 'Share of total profit. Empty for none.' })}
-              {num('Maximum records per day', 'max_trades_per_day', { step: '1', hint: 'Empty for no limit.' })}
-              <div className="sm:col-span-2">
-                <TextArea label="Other rules to check yourself" name="notes" maxLength={2000} defaultValue={r.notes ?? ''} placeholder="News trading, weekend holding, lot limits" />
-              </div>
-              <div className="grid gap-3 sm:col-span-2">
-                <ErrorNote>{error}</ErrorNote>
-                <Button type="submit" busy={busy} className="sm:justify-self-start">{draft.id ? 'Save changes' : 'Save rule set'}</Button>
-              </div>
-            </form>
-          </Card>
-        </div>
+            </details>
+            <ErrorNote>{error}</ErrorNote>
+            <Button type="submit" busy={busy} className="sm:justify-self-end">Save</Button>
+          </form>
+        </>
       )}
-    </>
+    </div>
   );
 }
