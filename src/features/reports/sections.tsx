@@ -253,7 +253,7 @@ export function Overview({ owner, from, to, name, onOpen, onCsv }: {
         {!other || other.key !== key ? <Spinner /> : (
           <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {[['Analyses', String(other.analyses)], ['Goals', `${done} of ${other.goals.length}`],
-              ...(other.entries === undefined ? [] : [['Journal entries', String(other.entries)], ['Books read / done', `${other.books} / ${other.finished}`]])].map(([label, value]) => (
+              ...(other.entries === undefined ? [] : [['Journal entries', String(other.entries)], ['Books reading / finished', `${other.books} / ${other.finished}`]])].map(([label, value]) => (
               <div key={label} className="min-w-0 rounded-lg bg-bg p-3">
                 <dt className="text-xs text-muted">{label}</dt>
                 <dd className="text-lg font-semibold tabular-nums">{value}</dd>
