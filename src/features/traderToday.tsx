@@ -1,16 +1,35 @@
 // What the trader should see first: how today is going and what is still unfinished.
 import { useEffect, useState } from 'react';
-import { ArrowRight, Calculator } from 'lucide-react';
+import { Calculator, CheckCheck, Hourglass, Minus, TrendingDown, TrendingUp, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { signed } from '../components/tradeViews';
 import { ErrorNote } from '../components/ui';
 import { computeStats, todayIn, type StatRow } from '../lib/stats';
-import { formatDate, supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import { useAuth } from './auth';
 import type { Trade } from './journal/data';
 import { tone } from './records';
 
-type Open = Pick<Trade, 'id' | 'instrument' | 'direction' | 'trade_date'>;
+type Open = Pick<Trade, 'id'>;
+
+/** One big tappable square: a picture first, then a figure and a single word. */
+function Tile({ to, label, value, word, icon: Icon, tint, color = 'text-text', badge }: {
+  to: string; label: string; value: string; word: string; icon: LucideIcon; tint: string; color?: string; badge?: number;
+}) {
+  return (
+    <Link to={to} aria-label={label}
+      className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-line bg-card px-1 py-4 text-center shadow-card transition-colors hover:border-accent sm:flex-row sm:justify-center sm:gap-4 sm:text-left">
+      <span aria-hidden className={`relative mb-1 flex size-14 shrink-0 items-center justify-center rounded-full ring-4 sm:mb-0 ${tint}`}>
+        <Icon className="size-7" />
+        {Boolean(badge) && <span className="absolute -top-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full bg-danger px-1 text-xs font-bold text-white">{badge}</span>}
+      </span>
+      <span className="min-w-0 max-w-full">
+        <span className={`block truncate text-xl font-semibold tabular-nums sm:text-2xl ${color}`}>{value}</span>
+        <span className="block truncate text-sm text-muted">{word}</span>
+      </span>
+    </Link>
+  );
+}
 
 export default function Today() {
   const profile = useAuth().profile!;
@@ -22,8 +41,8 @@ export default function Today() {
     const mine = () => supabase.from('trades');
     void Promise.all([
       mine().select('result, r_multiple, trade_date').eq('owner_id', profile.id).is('archived_at', null).eq('trade_date', today),
-      mine().select('id, instrument, direction, trade_date', { count: 'exact' }).eq('owner_id', profile.id)
-        .is('archived_at', null).eq('result', 'open').order('trade_date').limit(3),
+      mine().select('id', { count: 'exact' }).eq('owner_id', profile.id)
+        .is('archived_at', null).eq('result', 'open').order('trade_date').limit(1),
     ]).then(([day, open]) => {
       if (day.error || open.error) return setFailed(true);
       setData({ rows: day.data as StatRow[], open: open.data as Open[], openTotal: open.count ?? 0 });
@@ -31,40 +50,24 @@ export default function Today() {
   }, [profile.id, today]);
 
   if (failed) return <ErrorNote>Could not load today's records.</ErrorNote>;
-  const stats = computeStats(data?.rows ?? []);
-  const more = data ? data.openTotal - data.open.length : 0;
+  const { netR, total } = computeStats(data?.rows ?? []);
+  const open = data?.openTotal ?? 0;
+  const up = netR > 0;
+  const down = netR < 0;
 
   return (
-    <section aria-label="Today" className="grid rounded-xl border border-line bg-card shadow-card lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
-      <div className="px-4 py-3 md:px-5">
-        <h2 className="text-xs text-muted">Today</h2>
-        <p className="flex items-baseline gap-2 whitespace-nowrap">
-          <span className={`text-2xl font-semibold tabular-nums ${tone(stats.netR)}`}>{data ? signed(stats.netR) : '…'}</span>
-          <span className="text-sm text-muted">{data && (stats.total === 0 ? 'nothing recorded yet' : `${stats.total} ${stats.total === 1 ? 'record' : 'records'}`)}</span>
-        </p>
-      </div>
-      <div className="min-w-0 border-t border-line px-4 py-3 md:px-5 lg:border-t-0 lg:border-l">
-        <h2 className="text-xs text-muted">{data && data.openTotal > 0 ? `Open records to finish (${data.openTotal})` : 'Open records'}</h2>
-        {data && data.open.length === 0 ? <p className="py-1 text-sm">All records have a result.</p> : (
-          <ul className="flex flex-wrap items-center gap-2 pt-1">
-            {data?.open.map((t) => (
-              <li key={t.id}>
-                <Link to={`/journal/${t.id}/edit`} className="tap inline-flex items-center gap-2 rounded-lg border border-info/40 bg-info/10 px-3 py-1.5 text-sm hover:border-info">
-                  <span className="font-medium">{t.instrument}</span>
-                  <span className="text-muted capitalize">{t.direction}, {formatDate(t.trade_date)}</span>
-                  <ArrowRight className="size-3.5 text-info" aria-hidden />
-                </Link>
-              </li>
-            ))}
-            {more > 0 && <li><Link to="/journal" className="tap text-sm text-accent">{more} more in the journal</Link></li>}
-          </ul>
-        )}
-      </div>
-      <div className="border-t border-line px-4 py-3 md:px-5 lg:border-t-0 lg:border-l">
-        <Link to="/calculator" className="tap flex items-center gap-2 text-sm font-medium text-accent">
-          <Calculator className="size-4" aria-hidden />Size your next trade
-        </Link>
-      </div>
+    <section aria-label="Today" className="grid grid-cols-3 gap-2 sm:gap-4">
+      <Tile to={`/journal?from=${today}&to=${today}`} word="Today" value={data ? signed(netR) : '…'} color={tone(netR)}
+        label={`Today: ${signed(netR)} from ${total} ${total === 1 ? 'record' : 'records'}. Open them in the journal`}
+        icon={up ? TrendingUp : down ? TrendingDown : Minus}
+        tint={up ? 'bg-success/15 text-success ring-success/10' : down ? 'bg-danger/15 text-danger ring-danger/10' : 'bg-info/15 text-info ring-info/10'} />
+      <Tile to={open === 1 && data ? `/journal/${data.open[0].id}/edit` : open ? '/journal?result=open' : '/journal'}
+        word={open ? 'Open' : 'All done'} value={data ? String(open) : '…'} badge={open}
+        label={open ? `${open} open ${open === 1 ? 'record' : 'records'} to finish` : 'All records have a result. Open the journal'}
+        icon={open ? Hourglass : CheckCheck}
+        tint={open ? 'bg-warn/15 text-warn ring-warn/10' : 'bg-success/15 text-success ring-success/10'} />
+      <Tile to="/calculator" word="Calculator" value="Lot size" label="Size your next trade with the calculator"
+        icon={Calculator} tint="bg-accent/15 text-accent ring-accent/10" />
     </section>
   );
 }
