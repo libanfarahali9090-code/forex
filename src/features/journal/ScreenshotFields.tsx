@@ -1,3 +1,4 @@
+import { ImagePlus } from 'lucide-react';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import { Button, Card } from '../../components/ui';
 import { checkImage, type Kind } from './data';
@@ -11,7 +12,7 @@ function Preview({ file, alt }: { file: File; alt: string }) {
     setUrl(next);
     return () => URL.revokeObjectURL(next);
   }, [file]);
-  return url ? <img src={url} alt={alt} className="max-h-48 w-full rounded-md border border-line object-contain" /> : null;
+  return url ? <img src={url} alt={alt} className="absolute inset-0 size-full object-contain" /> : null;
 }
 
 export function ScreenshotFields({ has, files, setFiles, removed, setRemoved, setError }: {
@@ -45,37 +46,42 @@ export function ScreenshotFields({ has, files, setFiles, removed, setRemoved, se
 
   return (
     <Card title="Screenshots">
-      <p className="mb-3 text-sm text-muted">Choose a file, drag it onto a box, or copy a screenshot and press Ctrl+V.</p>
-      <div className="grid gap-4 md:grid-cols-2">
-        {KINDS.map((kind) => (
-          <div key={kind} className="grid min-w-0 content-start gap-1.5 rounded-lg border border-dashed border-line p-3"
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => { e.preventDefault(); choose(kind, e.dataTransfer.files[0]); }}>
-            <label className="grid gap-1.5 text-sm font-medium">
-              {kind === 'before' ? 'Before screenshot' : 'After screenshot'}
-              <input key={cleared} type="file" accept="image/png,image/jpeg,image/webp"
-                className="min-h-11 w-full min-w-0 text-sm font-normal text-muted file:mr-3 file:h-11 file:rounded-md file:border file:border-line file:bg-bg-2 file:px-3 file:text-text md:file:h-9"
-                onChange={(e) => choose(kind, e.target.files?.[0])} />
-            </label>
-            {files[kind] && (
-              <>
-                <Preview file={files[kind]} alt={`Selected ${kind} screenshot`} />
-                <Button variant="secondary" className="justify-self-start" onClick={() => { choose(kind, undefined); setCleared((n) => n + 1); }}>
+      <div className="grid grid-cols-2 gap-3">
+        {KINDS.map((kind) => {
+          const file = files[kind];
+          return (
+            <div key={kind} className="grid min-w-0 content-start gap-1.5"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => { e.preventDefault(); choose(kind, e.dataTransfer.files[0]); }}>
+              <label className="relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-dashed border-line bg-bg text-center focus-within:border-accent hover:border-accent sm:aspect-video">
+                <input key={cleared} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only"
+                  aria-label={`${kind === 'before' ? 'Before' : 'After'} screenshot`}
+                  onChange={(e) => choose(kind, e.target.files?.[0])} />
+                {file ? <Preview file={file} alt={`Selected ${kind} screenshot`} /> : (
+                  <>
+                    <ImagePlus className="size-6 text-accent" aria-hidden />
+                    <span className="px-2 text-sm font-medium">{kind === 'before' ? 'Before' : 'After'}</span>
+                    <span className="px-2 text-xs text-muted">{has(kind) ? 'Tap to replace' : 'Tap to add'}</span>
+                  </>
+                )}
+              </label>
+              {file && (
+                <Button variant="secondary" onClick={() => { choose(kind, undefined); setCleared((n) => n + 1); }}>
                   Clear {kind} image
                 </Button>
-              </>
-            )}
-            <p className="text-xs text-muted">PNG, JPEG or WebP, up to 5 MB.{has(kind) && ' A new image replaces the current one.'}</p>
-            {has(kind) && !files[kind] && (
-              <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-8">
-                <input type="checkbox" className="size-4" checked={removed.includes(kind)}
-                  onChange={(e) => setRemoved(e.target.checked ? [...removed, kind] : removed.filter((k) => k !== kind))} />
-                Remove current {kind} screenshot
-              </label>
-            )}
-          </div>
-        ))}
+              )}
+              {has(kind) && !file && (
+                <label className="flex min-h-11 items-center gap-2 text-sm md:min-h-8">
+                  <input type="checkbox" className="size-4" checked={removed.includes(kind)}
+                    onChange={(e) => setRemoved(e.target.checked ? [...removed, kind] : removed.filter((k) => k !== kind))} />
+                  Remove current {kind} screenshot
+                </label>
+              )}
+            </div>
+          );
+        })}
       </div>
+      <p className="mt-2 text-xs text-muted">Optional. PNG, JPEG or WebP up to 5 MB. You can also drag in or paste a picture.</p>
     </Card>
   );
 }

@@ -75,7 +75,7 @@ The function's secret key is supplied by Supabase. Never put a secret or `servic
 
 ## Updating an existing database
 
-If migrations 1 to 3 are already applied, run `20261230000004_research.sql`, `20261231000005_platform.sql`, `20261231000006_propfirm.sql` and `20270101000007_admin_reads_prop_rules.sql` in that order in the SQL editor. All are safe to run again.
+If migrations 1 to 3 are already applied, run `20261230000004_research.sql`, `20261231000005_platform.sql`, `20261231000006_propfirm.sql`, `20270101000007_admin_reads_prop_rules.sql` and `20270102000008_optional_entry_price.sql` in that order in the SQL editor. All are safe to run again.
 
 ## Journal access for an administrator
 

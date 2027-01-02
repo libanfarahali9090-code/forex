@@ -16,7 +16,7 @@ export type Trade = {
   instrument: string;
   direction: 'buy' | 'sell';
   timeframe: string;
-  entry_price: number;
+  entry_price: number | null;
   stop_loss: number | null;
   take_profit: number | null;
   exit_price: number | null;

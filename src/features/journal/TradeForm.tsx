@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import StrategyPicker from '../../components/StrategyPicker';
@@ -8,13 +9,36 @@ import { alignment, describe, SCENARIOS } from '../../lib/strategy';
 import { formatDate, supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import {
-  checkImage, INSTRUMENTS, MISTAKES, removeAttachments, RESULTS, saveScreenshot, TIMEFRAMES,
+  checkImage, INSTRUMENTS, MISTAKES, removeAttachments, saveScreenshot, TIMEFRAMES,
   type Attachment, type Kind, type Trade,
 } from './data';
 import { KINDS, ScreenshotFields } from './ScreenshotFields';
 
 const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 const num = (v: string) => (v.trim() === '' ? null : Number(v));
+
+/** One-tap choice between a few values, easier on a phone than a drop-down. */
+function Choice({ label, value, options, onChange }: {
+  label: string; value: string; options: [string, string, string][]; onChange: (value: string) => void;
+}) {
+  return (
+    <div className="grid gap-1.5">
+      <p className="text-sm font-medium">{label}</p>
+      <div role="group" aria-label={label} className="grid gap-1 rounded-xl bg-bg p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map(([key, text, on]) => (
+          <button key={key} type="button" aria-pressed={value === key} onClick={() => onChange(key)}
+            className={`h-11 rounded-lg border px-1 text-sm font-semibold md:h-9 ${value === key ? on : 'border-transparent text-muted hover:text-text'}`}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const GOOD = 'border-success bg-success/15 text-success';
+const BAD = 'border-danger bg-danger/15 text-danger';
+const PLAIN = 'border-line bg-card';
 
 function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment[] }) {
   const profile = useAuth().profile!;
@@ -96,7 +120,7 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       const read = await readChart(file, pip, now.direction as 'buy' | 'sell');
       // A newer image was chosen while this one was being read.
       if (latest.current[kind] !== file) return;
-      if (!read) return setReading('Could not read the prices. Show the red stop loss label in the picture, or type them.');
+      if (!read) return setReading('No price labels found in this picture. You can type the prices, or save without them.');
       if (kind === 'before') {
         // A saved trade keeps its prices. On a new one the latest picture wins, as on the chart.
         if (trade) return setReading('This trade already has its prices, so they were not changed.');
@@ -122,18 +146,18 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
     e.preventDefault();
     const r = num(v.r) ?? (v.result === 'open' ? null : suggested);
     const problem = checkTrade({
-      direction: v.direction as 'buy' | 'sell', entry: Number(v.entry), stop: num(v.stop), target: num(v.target), result: v.result, r,
-    }) || Object.values(files).map(checkImage).find(Boolean);
+      direction: v.direction as 'buy' | 'sell', entry: num(v.entry), stop: num(v.stop), target: num(v.target), result: v.result, r,
+    }) || Object.values(files).filter(Boolean).map(checkImage).find(Boolean);
     if (problem) return setError(problem);
 
     setBusy(true);
     setError('');
     const row = {
-      trade_date: v.trade_date,
+      trade_date: v.trade_date || todayIn(profile.timezone),
       instrument: v.instrument,
       direction: v.direction,
       timeframe: v.timeframe,
-      entry_price: Number(v.entry),
+      entry_price: num(v.entry),
       stop_loss: num(v.stop),
       take_profit: num(v.target),
       exit_price: num(v.exit),
@@ -152,7 +176,10 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       : await supabase.from('trades').insert(row).select('id').single();
     if (saved.error) {
       setBusy(false);
-      return setError(saved.error.message);
+      // 23502: the database still requires an entry price.
+      return setError(saved.error.code === '23502'
+        ? 'The database still needs an entry price. Add one, or ask the administrator to run the latest database update.'
+        : saved.error.message);
     }
     const id = saved.data.id as string;
     setSavedId(id);
@@ -171,7 +198,7 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-4">
+    <form onSubmit={submit} className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:max-w-4xl">
       <dialog ref={popup} aria-label="Your strategy"
         className="m-auto max-h-[85dvh] w-[min(28rem,calc(100%-1.5rem))] overflow-y-auto rounded-2xl border border-line bg-card p-4 text-text shadow-xl backdrop:bg-black/50">
         <div className="grid gap-3">
@@ -209,41 +236,58 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
       </Card>
 
       <Card title="Trade">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Input label="Date" type="date" required {...bind('trade_date')} />
-          <Select label="Instrument" {...bind('instrument')}>{INSTRUMENTS.map((i) => <option key={i}>{i}</option>)}</Select>
-          <Select label="Direction" {...bind('direction')}><option value="buy">Buy</option><option value="sell">Sell</option></Select>
-          <Select label="Timeframe" {...bind('timeframe')}>{TIMEFRAMES.map((i) => <option key={i}>{i}</option>)}</Select>
-          <Input label="Entry price" required {...priceProps} {...bind('entry')} />
-          <Input label="Initial stop loss" {...priceProps} {...bind('stop')} />
-          <Input label="Take profit" {...priceProps} {...bind('target')} />
-          <Input label="Exit price" {...priceProps} {...bind('exit')} />
-          <Input label="Strategy" maxLength={120} {...bind('strategy')} />
-          <Input label="Setup" maxLength={120} {...bind('setup')} />
-          <Select label="Result" {...bind('result')}>
-            {Object.entries(RESULTS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </Select>
-          <Input label="R multiple" type="number" step="0.01" min="-1000" max="1000" {...bind('r')}
-            hint={v.r === '' && suggested !== null && v.result !== 'open' ? `Leave empty to use ${suggested}` : 'Calculated from entry, stop and exit'} />
+        <div className="grid gap-4">
+          <div className="grid gap-4 md:grid-cols-2">
+            <Choice label="Direction" value={v.direction} options={[['buy', 'Buy', GOOD], ['sell', 'Sell', BAD]]}
+              onChange={(direction) => setV((old) => ({ ...old, direction: direction as 'buy' | 'sell' }))} />
+            <Choice label="Result" value={v.result} onChange={(result) => setV((old) => ({ ...old, result: result as Outcome }))}
+              options={[['open', 'Open', PLAIN], ['win', 'Win', GOOD], ['loss', 'Loss', BAD], ['breakeven', 'Even', PLAIN]]} />
+          </div>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="col-span-2 md:col-span-1"><Input label="Date" type="date" {...bind('trade_date')} /></div>
+            <Select label="Instrument" {...bind('instrument')}>{INSTRUMENTS.map((i) => <option key={i}>{i}</option>)}</Select>
+            <Select label="Timeframe" {...bind('timeframe')}>{TIMEFRAMES.map((i) => <option key={i}>{i}</option>)}</Select>
+          </div>
         </div>
       </Card>
 
-      <Card title="Review">
-        <div className="grid gap-4">
-          <div className="sm:max-w-xs">
-            <Select label="Did you follow your rules?" {...bind('rules')}>
-              <option value="">Not recorded</option><option value="yes">Yes</option><option value="no">No</option>
-            </Select>
+      <Card title="Prices (optional)">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Input label="Entry price" {...priceProps} {...bind('entry')} />
+          <Input label="Stop loss" {...priceProps} {...bind('stop')} />
+          <Input label="Take profit" {...priceProps} {...bind('target')} />
+          <Input label="Exit price" {...priceProps} {...bind('exit')} />
+        </div>
+        {suggested !== null && v.result !== 'open' && v.r === '' && (
+          <p className="mt-3 text-sm text-muted">R multiple from these prices: <span className="font-semibold text-text">{suggested}</span></p>
+        )}
+      </Card>
+
+      <details open={Boolean(trade)} className="group rounded-xl border border-line bg-card shadow-card">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span>
+            <span className="block text-sm font-semibold">More details (optional)</span>
+            <span className="block text-xs text-muted">Rules, mistakes, notes and more</span>
+          </span>
+          <ChevronDown className="size-5 shrink-0 text-muted group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="grid gap-4 border-t border-line p-4">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Input label="Strategy" maxLength={120} {...bind('strategy')} />
+            <Input label="Setup" maxLength={120} {...bind('setup')} />
+            <Input label="R multiple" type="number" step="0.01" min="-1000" max="1000" {...bind('r')} hint="Leave empty to calculate it" />
           </div>
+          <Choice label="Did you follow your rules?" value={v.rules} options={[['', 'Skip', PLAIN], ['yes', 'Yes', GOOD], ['no', 'No', BAD]]}
+            onChange={(rules) => setV((old) => ({ ...old, rules }))} />
           <fieldset>
-            <legend className="mb-1 text-sm font-medium">Mistakes (optional)</legend>
-            <div className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
+            <legend className="mb-1.5 text-sm font-medium">Mistakes</legend>
+            <div className="flex flex-wrap gap-2">
               {MISTAKES.map((m) => (
-                <label key={m} className="flex min-h-11 items-center gap-2 text-sm md:min-h-8">
-                  <input type="checkbox" className="size-4" checked={mistakes.includes(m)}
-                    onChange={(e) => setMistakes(e.target.checked ? [...mistakes, m] : mistakes.filter((x) => x !== m))} />
+                <button key={m} type="button" aria-pressed={mistakes.includes(m)}
+                  onClick={() => setMistakes(mistakes.includes(m) ? mistakes.filter((x) => x !== m) : [...mistakes, m])}
+                  className={`min-h-11 rounded-full border px-3 text-sm md:min-h-8 ${mistakes.includes(m) ? 'border-warn bg-warn/15 font-semibold' : 'border-line text-muted'}`}>
                   {m}
-                </label>
+                </button>
               ))}
             </div>
           </fieldset>
@@ -252,11 +296,11 @@ function Editor({ trade, existing }: { trade: Trade | null; existing: Attachment
             <textarea rows={5} maxLength={5000} {...bind('notes')} className="w-full rounded-md border border-line bg-bg-2 p-3 text-base font-normal md:text-sm" />
           </label>
         </div>
-      </Card>
+      </details>
 
       <ErrorNote>{error}</ErrorNote>
-      <div className="flex justify-end gap-2">
-        <Link to={savedId ? `/journal/${savedId}` : '/journal'} className="inline-flex h-11 items-center rounded-md border border-line px-4 text-sm font-medium md:h-9">Cancel</Link>
+      <div className="grid grid-cols-[auto_1fr] gap-2 sm:flex sm:justify-end">
+        <Link to={savedId ? `/journal/${savedId}` : '/journal'} className="inline-flex h-11 items-center rounded-md border border-line bg-card px-4 text-sm font-medium md:h-9">Cancel</Link>
         <Button type="submit" busy={busy}>Save record</Button>
       </div>
     </form>
