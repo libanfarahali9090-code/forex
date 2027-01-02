@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
+import { Tabs } from '../records';
+import CourseManager from './CourseManager';
 import { TextArea } from '../../components/research';
 import { Button, Card, Empty, ErrorNote, Input, PageHeader, useToast } from '../../components/ui';
 import { formatDate, supabase } from '../../lib/supabase';
@@ -13,6 +15,7 @@ export default function ContentPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [error, setError] = useState('');
+  const [tab, setTab] = useState('courses');
 
   const load = useCallback(async () => {
     const [c, a] = await Promise.all([
@@ -61,11 +64,13 @@ export default function ContentPage() {
   return (
     <>
       <PageHeader title="Content management" />
-      <p className="-mt-3 mb-4 text-sm text-muted">
-        Shared books and links are added in the <Link to="/library?view=resources" className="text-accent">Trading Library</Link>.
-      </p>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <Tabs label="Content" value={tab} options={[['courses', 'Courses'], ['news', 'Announcements'], ['categories', 'Categories']]} onChange={setTab} />
+        <Link to="/library" className="py-2 text-sm font-medium text-accent">Books (PDF)</Link>
+      </div>
       <ErrorNote>{error}</ErrorNote>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+        {tab === 'news' && (
         <Card title="Announcements">
           <form onSubmit={announce} className="grid gap-3">
             <Input label="Announcement title" name="title" maxLength={200} required />
@@ -86,6 +91,9 @@ export default function ContentPage() {
             </ul>
           )}
         </Card>
+        )}
+        {tab === 'courses' && <CourseManager />}
+        {tab === 'categories' && (
         <div className="grid gap-4 lg:grid-cols-3">
           {CATEGORY_KINDS.map(([kind, title]) => (
             <Card key={kind} title={title}>
@@ -108,6 +116,7 @@ export default function ContentPage() {
             </Card>
           ))}
         </div>
+        )}
       </div>
     </>
   );

@@ -1,13 +1,14 @@
 import { BookOpen } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Pager, primaryLink, useQuery } from '../../components/research';
-import { Button, Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner, useToast } from '../../components/ui';
+import { Card, Empty, ErrorNote, Input, PageHeader, Select, Spinner } from '../../components/ui';
 import { signedLinks } from '../../lib/files';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../auth';
 import { Tabs } from '../records';
-import { NOTE_KINDS, STATUSES, type Book, type Note, type Resource } from './data';
+import CoursesView from './CoursesView';
+import { NOTE_KINDS, STATUSES, type Book, type Note } from './data';
 
 const PAGE = 12;
 const matches = (term: string, ...values: (string | null | undefined)[]) =>
@@ -139,79 +140,6 @@ function Notes() {
   );
 }
 
-function Resources() {
-  const admin = useAuth().profile!.role === 'admin';
-  const toast = useToast();
-  const [items, setItems] = useState<Resource[]>();
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  const load = useCallback(async () => {
-    const { data, error } = await supabase.from('shared_resources').select('id, title, body, url')
-      .eq('kind', 'resource').order('created_at', { ascending: false });
-    if (error) return setError('Could not load shared resources.');
-    setItems(data as Resource[]);
-  }, []);
-  useEffect(() => { void load(); }, [load]);
-
-  async function add(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const element = e.currentTarget;
-    const form = new FormData(element);
-    const text = (name: string) => String(form.get(name) ?? '').trim() || null;
-    const url = text('url');
-    if (!text('title')) return setError('Enter a title.');
-    if (url && !/^https?:\/\//i.test(url)) return setError('The link must start with http:// or https://');
-    setBusy(true);
-    setError('');
-    const saved = await supabase.from('shared_resources').insert({ kind: 'resource', title: text('title'), url, body: text('body') });
-    setBusy(false);
-    if (saved.error) return setError(saved.error.message);
-    element.reset();
-    toast('Resource published');
-    await load();
-  }
-
-  async function remove(item: Resource) {
-    if (!window.confirm(`Remove "${item.title}" for everyone?`)) return;
-    const { error } = await supabase.from('shared_resources').delete().eq('id', item.id);
-    if (error) return setError('Could not remove this resource.');
-    await load();
-  }
-
-  if (!items) return error ? <ErrorNote>{error}</ErrorNote> : <Spinner />;
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
-      {admin && (
-        <Card title="Publish a resource">
-          <form onSubmit={add} className="grid gap-3 sm:grid-cols-2">
-            <Input label="Resource title" name="title" maxLength={200} required />
-            <Input label="Link" name="url" type="url" maxLength={500} placeholder="https://" />
-            <div className="sm:col-span-2"><Input label="Short description" name="body" maxLength={500} /></div>
-            <Button type="submit" busy={busy} className="justify-self-start">Publish</Button>
-          </form>
-        </Card>
-      )}
-      <ErrorNote>{error}</ErrorNote>
-      <Card>
-        {items.length === 0 ? <Empty>No shared resources yet.</Empty> : (
-          <ul className="divide-y divide-line">
-            {items.map((r) => (
-              <li key={r.id} className="flex items-start justify-between gap-3 py-3 text-sm">
-                <div className="min-w-0 break-words">
-                  {r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="font-medium text-accent">{r.title}</a> : <span className="font-medium">{r.title}</span>}
-                  {r.body && <p className="text-muted">{r.body}</p>}
-                </div>
-                {admin && <Button variant="danger" onClick={() => remove(r)}>Remove</Button>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-    </div>
-  );
-}
-
 export default function LibraryPage() {
   const { get, set } = useQuery();
   const view = ['notes', 'resources'].includes(get('view')) ? get('view') : 'books';
@@ -219,10 +147,10 @@ export default function LibraryPage() {
     <>
       <PageHeader title="Trading Library" action={<Link to="/library/new" className={primaryLink}>Add book</Link>} />
       <div className="mb-3">
-        <Tabs label="Library view" value={view} options={[['books', 'Books'], ['notes', 'My notes'], ['resources', 'Resources']]}
+        <Tabs label="Library view" value={view} options={[['books', 'Books'], ['notes', 'My notes'], ['resources', 'Courses']]}
           onChange={(v) => set({ view: v === 'books' ? '' : v, q: '', kind: '' })} />
       </div>
-      {view === 'books' ? <Books /> : view === 'notes' ? <Notes /> : <Resources />}
+      {view === 'books' ? <Books /> : view === 'notes' ? <Notes /> : <CoursesView />}
     </>
   );
 }

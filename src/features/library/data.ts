@@ -32,7 +32,6 @@ export type Note = {
   updated_at: string;
   books?: { title: string } | null;
 };
-export type Resource = { id: string; title: string; body: string | null; url: string | null };
 
 export const MAX_PDF_BYTES = 50 * 1024 * 1024;
 
