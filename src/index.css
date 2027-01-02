@@ -157,3 +157,14 @@ dialog::backdrop {
     --shadow: none;
   }
 }
+
+/* Small entrance used by the calculator cards. Nothing moves when the device asks for less motion. */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(12px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rise {
+    animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+}

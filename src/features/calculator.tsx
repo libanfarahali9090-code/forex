@@ -1,13 +1,39 @@
-import { useState } from 'react';
-import { Card, Input, PageHeader, Select } from '../components/ui';
+import { useEffect, useRef, useState } from 'react';
+import { Card, Input, PageHeader } from '../components/ui';
 import { lotSize, pipSize } from '../lib/stats';
 import { INSTRUMENTS } from './journal/data';
+
+const RISKS = ['0.5', '1', '2'];
 
 function remembered(key: string, fallback: string) {
   try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
 }
 
 const money = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/** Counts from the number on screen to the new one. */
+function useCount(value: number) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let frame = 0;
+    let began: number | undefined;
+    const step = (now: number) => {
+      began ??= now;
+      const t = still ? 1 : Math.min((now - began) / 350, 1);
+      from.current = start + (value - start) * (1 - (1 - t) ** 3);
+      setShown(from.current);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return shown;
+}
+
+const chip = 'h-9 flex-1 rounded-lg border text-sm font-medium transition active:scale-95 motion-reduce:transition-none';
 
 /** Position size before a trade. Nothing here is saved to the account. */
 export default function CalculatorPage() {
@@ -17,55 +43,98 @@ export default function CalculatorPage() {
   const [pair, setPair] = useState(INSTRUMENTS[0]);
   const [stop, setStop] = useState('');
   const [target, setTarget] = useState('');
-  const keep = (key: string, set: (v: string) => void) => (e: { target: { value: string } }) => {
-    set(e.target.value);
-    try { localStorage.setItem(key, e.target.value); } catch { /* preference only */ }
+  const keep = (key: string, set: (v: string) => void, value: string) => {
+    set(value);
+    try { localStorage.setItem(key, value); } catch { /* preference only */ }
   };
 
   const risk = (Number(balance) * Number(percent)) / 100;
   const pips = Number(stop);
   const lots = risk > 0 && pips > 0 ? lotSize(pair, 0, pips * pipSize(pair), risk) : null;
   const ratio = pips > 0 && Number(target) > 0 ? Number(target) / pips : null;
+  const reward = ratio !== null && risk > 0 ? risk * ratio : null;
 
-  const figures: [string, string][] = [
-    ['Money at risk', risk > 0 ? money(risk) : '—'],
-    ['Money at target', ratio === null || !(risk > 0) ? '—' : money(risk * ratio)],
-    ['Reward to risk', ratio === null ? '—' : `${Math.round(ratio * 100) / 100} : 1`],
-  ];
+  const shownLots = useCount(lots ?? 0);
+  const shownRisk = useCount(risk > 0 ? risk : 0);
+  const shownReward = useCount(reward ?? 0);
+  // Share of the bar taken by the stop; the rest is the target.
+  const riskShare = ratio === null ? 100 : 100 / (1 + ratio);
+
+  const note = lots === null ? 'Enter your stop loss in pips.'
+    : lots === 0 ? 'This risk is too small for 0.01 lots.'
+      : `${Math.round(lots * 100_000).toLocaleString('en-US')} units`;
 
   return (
     <div className="mx-auto grid max-w-xl gap-4">
       <PageHeader title="Position calculator" />
-      <Card>
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Balance (USD)" type="number" inputMode="decimal" min="0" step="any" value={balance} onChange={keep('calc-balance', setBalance)} />
-          <Input label="Risk (%)" type="number" inputMode="decimal" min="0" max="100" step="any" value={percent} onChange={keep('calc-risk', setPercent)} />
-          <div className="col-span-2">
-            <Select label="Pair" value={pair} onChange={(e) => setPair(e.target.value)}>
-              {INSTRUMENTS.map((i) => <option key={i}>{i}</option>)}
-            </Select>
-          </div>
-          <Input label="Stop loss (pips)" type="number" inputMode="decimal" min="0" step="any" placeholder="20" value={stop} onChange={(e) => setStop(e.target.value)} />
-          <Input label="Take profit (pips)" type="number" inputMode="decimal" min="0" step="any" placeholder="Optional" value={target} onChange={(e) => setTarget(e.target.value)} />
-        </div>
-      </Card>
-      <Card>
-        <div aria-live="polite" className="text-center">
+
+      <section className="rise relative overflow-hidden rounded-2xl border border-accent/30 bg-card p-5 text-center shadow-card">
+        <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 size-56 -translate-x-1/2 rounded-full bg-accent/20 blur-3xl" />
+        <div aria-hidden className="relative">
           <p className="text-sm text-muted">Position size</p>
-          <p className="mt-1 text-4xl font-bold text-accent tabular-nums">{lots === null ? '—' : `${lots.toFixed(2)} lots`}</p>
-          <p className="mt-1 text-sm text-muted">
-            {lots === null ? 'Enter your stop loss in pips.' : lots === 0 ? 'This risk is too small for 0.01 lots.' : `${Math.round(lots * 100_000).toLocaleString('en-US')} units`}
+          <p className={`mt-1 text-5xl font-bold tracking-tight tabular-nums transition-colors ${lots ? 'text-accent' : 'text-muted'}`}>
+            {lots === null ? '0.00' : shownLots.toFixed(2)}<span className="ml-2 text-xl font-semibold">lots</span>
           </p>
-        </div>
-        <dl className="mt-4 grid grid-cols-3 gap-2">
-          {figures.map(([label, value]) => (
-            <div key={label} className="rounded-lg border border-line p-2 text-center">
-              <dt className="text-xs text-muted">{label}</dt>
-              <dd className="mt-1 text-sm font-semibold tabular-nums sm:text-base">{value}</dd>
+          <p className="mt-1 text-sm text-muted">{note}</p>
+          <div className="mt-4 flex h-2 gap-1 overflow-hidden rounded-full">
+            <span className="rounded-full bg-danger transition-all duration-500 motion-reduce:transition-none" style={{ width: `${riskShare}%` }} />
+            <span className="flex-1 rounded-full bg-success" />
+          </div>
+          <div className="mt-3 flex items-end justify-between gap-2 text-left">
+            <div>
+              <p className="text-xs text-muted">Risk</p>
+              <p className="font-semibold text-danger tabular-nums">{risk > 0 ? money(shownRisk) : '—'}</p>
             </div>
-          ))}
-        </dl>
+            {ratio !== null && (
+              <p key={ratio} className="rise rounded-full border border-line px-3 py-1 text-sm font-semibold tabular-nums">
+                {Math.round(ratio * 100) / 100} : 1
+              </p>
+            )}
+            <div className="text-right">
+              <p className="text-xs text-muted">Profit at target</p>
+              <p className="font-semibold text-success tabular-nums">{reward === null ? '—' : money(shownReward)}</p>
+            </div>
+          </div>
+        </div>
+        <p role="status" className="sr-only">
+          {lots === null ? note : `Position size ${lots.toFixed(2)} lots. Risk ${money(risk)}.${reward === null ? '' : ` Profit at target ${money(reward)}.`}`}
+        </p>
+      </section>
+
+      <Card className="rise [animation-delay:80ms]">
+        <div className="grid gap-4">
+          <div role="group" aria-label="Pair" className="relative grid grid-cols-2 rounded-xl bg-bg p-1">
+            <span aria-hidden className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-accent-btn transition-transform duration-300 motion-reduce:transition-none"
+              style={{ transform: `translateX(${INSTRUMENTS.indexOf(pair) * 100}%)` }} />
+            {INSTRUMENTS.map((i) => (
+              <button key={i} type="button" aria-pressed={pair === i} onClick={() => setPair(i)}
+                className={`relative h-10 rounded-lg text-sm font-semibold transition-colors ${pair === i ? 'text-on-accent' : 'text-muted hover:text-text'}`}>
+                {i}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Stop loss (pips)" type="number" inputMode="decimal" min="0" step="any" placeholder="20" value={stop} onChange={(e) => setStop(e.target.value)} />
+            <Input label="Take profit (pips)" type="number" inputMode="decimal" min="0" step="any" placeholder="Optional" value={target} onChange={(e) => setTarget(e.target.value)} />
+          </div>
+
+          <Input label="Balance (USD)" type="number" inputMode="decimal" min="0" step="any" value={balance} onChange={(e) => keep('calc-balance', setBalance, e.target.value)} />
+
+          <div className="grid gap-2">
+            <Input label="Risk (%)" type="number" inputMode="decimal" min="0" max="100" step="any" value={percent} onChange={(e) => keep('calc-risk', setPercent, e.target.value)} />
+            <div className="flex gap-2">
+              {RISKS.map((r) => (
+                <button key={r} type="button" aria-pressed={percent === r} onClick={() => keep('calc-risk', setPercent, r)}
+                  className={`${chip} ${percent === r ? 'border-accent bg-accent/15 text-accent' : 'border-line text-muted hover:text-text'}`}>
+                  {r}%
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
       </Card>
+
       <p className="text-xs text-muted">Estimate before spread, commission and swap. Lot size is rounded down.</p>
     </div>
   );
